@@ -19,7 +19,7 @@ import { BANNER, LAB_ID, LAB_MODEL, LAB_NAME, NOT_CLAIMED, REAL_UNAVAILABLE, SOU
 import { InputError, refuse } from './errors.js';
 import { DEFAULT_PORT } from './safety.js';
 import { createWorkspaces, workspaceFrom, WorkspaceError } from './workspaces.js';
-import { castForVertical, loadCustomerConfig, publicConfig } from './customer.js';
+import { castForVertical, loadCustomerConfig, publicConfig, taglineFor } from './customer.js';
 import { buildStories } from './stories.js';
 import { buildTalkTrack } from './talkTrack.js';
 import { DIAGRAM_NAMES, buildDiagram, hasDiagram } from './diagramData.js';
@@ -160,7 +160,7 @@ export function createApp({
   api.get('/story', (req, res) => {
     const pick = castForVertical(customer, req.query.vertical);
     if (!pick) throw refuse('unknown_vertical', 'no such vertical', 400);
-    res.json({ ...publicConfig(customer), vertical: pick.vertical, cast: pick.cast, stories: buildStories(pick.cast), talkTrack: buildTalkTrack(pick.cast), banner: BANNER, unverified: UNVERIFIED });
+    res.json({ ...publicConfig(customer), tagline: taglineFor(customer, pick.cast), vertical: pick.vertical, cast: pick.cast, stories: buildStories(pick.cast), talkTrack: buildTalkTrack(pick.cast), banner: BANNER, unverified: UNVERIFIED });
   });
 
   // Rule 17: the diagram by name, from diagram-studio data.
