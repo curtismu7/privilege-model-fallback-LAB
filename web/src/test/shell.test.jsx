@@ -52,7 +52,7 @@ describe("shell: mode modal, mode toggle, presenter, talk track, reset", () => {
     await h.mount({ modal: true, overrides: { "/api/info": () => jsonResponse(502, { error: "bad_gateway", message: "The lab server did not answer." }) } }).catch(() => {});
     expect(await screen.findByTestId("load-error")).toHaveTextContent(/Could not load the lab/);
     expect(screen.getByTestId("retry")).toBeInTheDocument();
-    expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "mock"); // an unreachable server reads as MOCK, the cautious label
+    expect(screen.queryByTestId("mode-modal")).toBeNull(); // the mode is not known (the load failed): no MOCK or REAL label is claimed
   });
 
   it("presenter mode shows the talk-track line for the page; P toggles and Escape leaves", async () => {

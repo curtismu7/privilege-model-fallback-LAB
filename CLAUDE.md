@@ -1,6 +1,6 @@
 # privilege-model-fallback-LAB
 
-Demo-tier standalone lab, step 2 (engine, API and web UI). Port **7836 PROVISIONAL, not claimed**. Spec: `docs/spec.md`. Source of claims: the 2026-11-21 release notes only; everything else is UNVERIFIED (lab model) and the banner (`server/src/data.js`) says so. Never present anything here as a Ping statement.
+Demo-tier standalone lab, step 2 (engine, API and web UI). Port **7836 PROVISIONAL, not claimed**. Spec: `docs/spec.md`. Source of claims: the 2026-11-21 release notes only; everything else is UNVERIFIED (lab model) and the page's MOCK modal (lines in `web/src/App.jsx`; the server's `BANNER` in `server/src/data.js` is still sent in `/api/info`) says so. Never present anything here as a Ping statement.
 
 - Run `npm start`; test `npm test` (glob); preflight `npm run doctor`; reset `npm run reset` (clears ONE workspace: `default`, or the id in `PMF_WORKSPACE` / the second argument; other workspaces are untouched). Node 26. Tests go to the Air: `air-test . -- npm test`.
 - Core: `server/src/fallback.js` (the engine: chain, per-model ledger, named refusal), `scenarios.js` (scenarios as data with hand-written expectations), `validate.js` (bounds), `app.js` (one `ROUTES` table), `doctor.js` (one check per scenario), `netguard.js`, `safety.js` (bind, Host 421, same-origin).
