@@ -70,6 +70,9 @@ export function validateConfig(input) {
 }
 const finish = (c) => ({ name: c.name, tagline: c.tagline, vertical: c.vertical, cast: castFor(c.vertical, c.castOverrides) });
 
+// The page's subtitle. A customer's own tagline is shown as written; the default one names the customer of the pack in view (the airline by default).
+export const taglineFor = ({ config }, cast) => (config.tagline === DEFAULTS.tagline ? `For ${cast.castBrand}: an LLM key names a second model that answers when the first cannot.` : config.tagline);
+
 // A missing file is normal (defaults); an unreadable or oversize one is reported.
 export function loadCustomerConfig({ file, env = process.env } = {}) {
   const target = file ?? (env.CUSTOMER_CONFIG ? path.resolve(env.CUSTOMER_CONFIG) : DEFAULT_CONFIG_PATH);

@@ -98,12 +98,25 @@ test('a bad customer.config field is never silent: each warning is logged at sta
   try {
     const story = (await lab.get('/api/story')).json;
     assert.deepEqual(story.warnings, customer.warnings);
-    assert.equal(story.tagline, 'An LLM key names a second model that answers when the first cannot.', 'a bad tagline falls back to the default, which is what the page shows');
+    assert.equal(story.tagline, 'For AirGuard Airlines: an LLM key names a second model that answers when the first cannot.', 'a bad tagline falls back to the default, which is what the page shows, and it names the airline');
     assert.equal(story.name, 'Ok Name');
   } finally { await lab.close(); }
   const good = validateConfig({ tagline: 'Fallback, in plain words' });
   const lab2 = await startLab({ customer: good });
   try { assert.equal((await lab2.get('/api/story')).json.tagline, 'Fallback, in plain words'); } finally { await lab2.close(); }
+});
+
+test('the default tagline (the subtitle on the default page) names the customer of the pack in view; a customer\'s own tagline is shown as written', async () => {
+  const lab = await startLab({ customer: validateConfig({}) });
+  try {
+    assert.equal((await lab.get('/api/story')).json.tagline, 'For AirGuard Airlines: an LLM key names a second model that answers when the first cannot.');
+    assert.equal((await lab.get('/api/story?vertical=airlines')).json.tagline, 'For AirGuard Airlines: an LLM key names a second model that answers when the first cannot.');
+    for (const [v, brand] of [['retail', 'Northwind Retail'], ['health', 'Contoso Health'], ['finance', 'Fabrikam Bank']]) {
+      const tagline = (await lab.get(`/api/story?vertical=${v}`)).json.tagline;
+      assert.equal(tagline, `For ${brand}: an LLM key names a second model that answers when the first cannot.`, v);
+      assert.ok(!tagline.includes('AirGuard'), v);
+    }
+  } finally { await lab.close(); }
 });
 
 // Retired names: the earlier airline brands and the other packs' brands must not appear anywhere in the airline run.
