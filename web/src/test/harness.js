@@ -5,10 +5,10 @@ import { createHealth } from "../../../server/src/health.js";
 import { validateConfig } from "../../../server/src/customer.js";
 import { forgetWorkspace, workspaceId } from "../workspace.js";
 
-// Starts the lab and points the page's fetch at it. `overrides` maps a path (no query) to a function (init, url, pass) => Response, to force a 4xx/5xx.
-export async function startLab({ overrides = {}, customer = validateConfig({}) } = {}) {
+// Starts the lab and points the page's fetch at it (`env`, optional, is the server's environment, e.g. SHELF_URL). `overrides` maps a path (no query) to a function (init, url, pass) => Response, to force a 4xx/5xx.
+export async function startLab({ overrides = {}, customer = validateConfig({}), env } = {}) {
   const health = createHealth({ demoId: "test", demoName: "test", runChecks: () => [], allPassed: () => true, intervalMs: 3_600_000 });
-  const { server, url } = await startHttpServer({ port: 0, host: "127.0.0.1", app: createApp({ health, customer, log: () => {} }) });
+  const { server, url } = await startHttpServer({ port: 0, host: "127.0.0.1", app: createApp({ health, customer, log: () => {}, ...(env ? { env } : {}) }) });
   const base = url.replace(/\/$/, "");
   const nativeFetch = globalThis.fetch;
   const calls = [];

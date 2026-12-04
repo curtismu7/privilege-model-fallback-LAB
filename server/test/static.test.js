@@ -23,6 +23,8 @@ const mine = files.filter((p) => !p.endsWith('package-lock.json') && !p.endsWith
 const VENDORED = [/web\/src\/(diagram-kit|top-menu|floating-dialog|gateway-trace|run-observability|talk-track)\//, /web\/src\/components\/(JsonPane|jsonpane)/, /web\/src\/standalone-ui\.css$/,
   /server\/src\/(gatewayTrace|runObservability|diagramStudioValidate|health)\.js$/, /scripts\/(run-observability-checkPin|check-ui-standard)\./, /docs\/content-pack\.schema\.json$/];
 const OWN_REPO = /^github\.com\/curtismu7\/privilege-model-fallback-LAB(\/|$)/i;
+// The compose file's SHELF_URL default is the family's local lab-proxy host (the header's Shelf link; a container cannot read ~/Development/.env).
+const SHELF_DEFAULT = (p, host) => p.endsWith('docker-compose.yml') && host === 'local.ping-devops.com';
 
 test('every host named in this lab\'s own text is loopback, .example or .invalid, or this lab\'s own repo (the apex example.com is not allowed)', () => {
   const bad = [];
@@ -31,7 +33,7 @@ test('every host named in this lab\'s own text is loopback, .example or .invalid
     for (const m of text(p).matchAll(/\b(?:https?|wss?):\/\/([^\s"'`<>\\)#?]+)/gi)) {
       const h = m[1].replace(/:\d+(?=\/|$)/, '').toLowerCase();
       const host = h.split('/')[0];
-      if (!(/^(localhost|127\.0\.0\.1|\[::1\]|::1)$/.test(host) || /(^|\.)(example|invalid)$/.test(host) || host === '${host}' || host.includes('${') || OWN_REPO.test(h))) bad.push(`${path.relative(ROOT, p)}: ${h}`);
+      if (!(/^(localhost|127\.0\.0\.1|\[::1\]|::1)$/.test(host) || /(^|\.)(example|invalid)$/.test(host) || host === '${host}' || host.includes('${') || OWN_REPO.test(h) || SHELF_DEFAULT(p, host))) bad.push(`${path.relative(ROOT, p)}: ${h}`);
     }
   }
   assert.deepEqual(bad, []);
