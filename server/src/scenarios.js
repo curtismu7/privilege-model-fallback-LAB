@@ -64,6 +64,13 @@ export const SCENARIOS = Object.freeze([
     expect: { ok: false, servedPosition: null, reasons: ['provider_down', 'provider_overloaded'], refusalCode: 'all_providers_failed', spent: [0, 0], elapsedMs: 40 },
   },
   {
+    id: 'gateway-rate-limited',
+    title: 'Gateway/key 429 does not cascade',
+    summary: 'A gateway/key rate-limit refusal is distinct from a provider-origin 429: the fallback is never tried.',
+    chain: TWO, timeoutMs: 3000, providerStates: ['gateway-rate-limited', 'healthy'], preSpend: [], prompt: DEFAULT_PROMPT,
+    expect: { ok: false, servedPosition: null, reasons: ['gateway_rate_limited'], refusalCode: 'gateway_rate_limited', spent: [0, 0], elapsedMs: 0 },
+  },
+  {
     id: 'one-model-chain',
     title: 'One-model chain (no fallback configured)',
     summary: 'A key with a single model and no fallback. When it is down the refusal says no fallback is configured.',
@@ -71,9 +78,16 @@ export const SCENARIOS = Object.freeze([
     expect: { ok: false, servedPosition: null, reasons: ['provider_down'], refusalCode: 'no_fallback_configured', spent: [0], elapsedMs: 20 },
   },
   {
+    id: 'primary-connection-failure',
+    title: 'Primary connection failure',
+    summary: 'The primary connection fails before a reply; the fallback serves and only that serving attempt is charged.',
+    chain: TWO, timeoutMs: 3000, providerStates: ['connection-failure', 'healthy'], preSpend: [], prompt: DEFAULT_PROMPT,
+    expect: { ok: true, servedPosition: 1, reasons: ['connection_failure', 'served'], refusalCode: null, spent: [0, 128], elapsedMs: 420 },
+  },
+  {
     id: 'slow-primary-timeout',
     title: 'Slow primary hits the timeout',
-    summary: 'The primary is slow (10x latency, 4000 ms) and the key\'s timeout is 3000 ms, so the call times out (504) after 3000 ms. The fallback answers.',
+    summary: 'The primary is slow (10x latency, 4000 ms) and the key\'s timeout is 3000 ms, so the lab maps its provider-origin timeout to HTTP 408 after 3000 ms. The fallback answers.',
     chain: TWO, timeoutMs: 3000, providerStates: ['slow', 'healthy'], preSpend: [], prompt: DEFAULT_PROMPT,
     expect: { ok: true, servedPosition: 1, reasons: ['provider_timeout', 'served'], refusalCode: null, spent: [0, 128], elapsedMs: 3400 },
   },

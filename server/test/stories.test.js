@@ -30,8 +30,8 @@ test('the check does fail on an undefined token and an unfilled one is left visi
   assert.deepEqual(unfilled({ a: '{{castBrand}} {{nope}}' }, castFor('airlines')), ['nope']);
 });
 
-test('nine stories, one per scenario, each with its own talk-track section; the story names a scenario that passes its expectation', () => {
-  assert.equal(STORIES.length, 9);
+test('eleven stories, one per scenario, each with its own talk-track section; the story names a scenario that passes its expectation', () => {
+  assert.equal(STORIES.length, 11);
   assert.deepEqual(STORIES.map((s) => s.scenario).sort(), SCENARIOS.map((s) => s.id).sort());
   const sections = new Set(loadTalkTrack().map((t) => t.id));
   for (const s of STORIES) {
@@ -53,7 +53,7 @@ test('the talk track says what is sourced and never overclaims', () => {
   const text = loadTalkTrack().map((t) => t.say).join('\n');
   assert.match(text, /2026-11-21 release notes/);
   assert.match(text, /UNVERIFIED/);
-  assert.match(text, /rate-limit refusal can trigger a fallback/);
+  assert.match(text, /gateway's own rate-limit refusal never triggers/);
 });
 
 test('customer.config (rule 12): bad fields fall back to defaults with a warning, never a throw; markup and links are refused', () => {
@@ -76,7 +76,7 @@ test('GET /api/story: the vertical picker, the configured brand on its own verti
   try {
     const mine = (await lab.get('/api/story')).json;
     assert.equal(mine.vertical, 'health'); assert.equal(mine.cast.castBrand, 'Test Brand Co');
-    assert.equal(mine.stories.length, 9); assert.equal(mine.verticals.length, 4);
+    assert.equal(mine.stories.length, 11); assert.equal(mine.verticals.length, 4);
     assert.ok(mine.talkTrack.every((t) => t.id && t.title && t.say));
     const other = (await lab.get('/api/story?vertical=finance')).json;
     assert.equal(other.cast.castBrand, VERTICALS.finance.cast.castBrand, 'another pack never carries the customer\'s brand');

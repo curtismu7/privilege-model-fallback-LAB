@@ -2,11 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { assertTrace } from '../src/gatewayTrace.js';
 import { exchangesFor } from '../src/runTrace.js';
-import { SCENARIOS, runScenario } from '../src/scenarios.js';
-import { estimateTokens } from '../src/fallback.js';
+import { DEFAULT_CHAIN, SCENARIOS, runScenario } from '../src/scenarios.js';
+import { createKey, estimateTokens, runFallback } from '../src/fallback.js';
+import { createClock } from '../src/model-gateway-sim/labClock.js';
 import { startLab } from './helpers.js';
 
 const exchangesOf = (s) => exchangesFor(runScenario(s.id).result, { prompt: s.prompt, needed: estimateTokens(s.prompt) });
+const runFallbackForTrace = (providerStates) => {
+  const clock = createClock(0);
+  return runFallback(createKey({ chain: DEFAULT_CHAIN.map((e) => ({ ...e })), timeoutMs: 3000 }, clock), 'hello', clock, { providerStates });
+};
 
 test('every scenario produces traces that pass assertTrace, all mock, every decision checked', () => {
   for (const s of SCENARIOS) {
@@ -37,6 +42,31 @@ test('the summary line of a served run is never "refused at": failures that fell
   assert.ok(healthy.some((d) => d.outcome === 'skipped' && /Not tried/.test(d.evidence)), 'the fallback is shown as not tried');
 });
 
+test('an untried fallback states the actual stop cause, never that a model answered', () => {
+  for (const [id, code, reason] of [
+    ['gateway-rate-limited', 'gateway_rate_limited', 'the gateway/key 429 stopped the request before any fallback permission'],
+  ]) {
+    const scenario = SCENARIOS.find((s) => s.id === id);
+    assert.equal(scenario.expect.refusalCode, code);
+    const decisions = exchangesOf(scenario)[0].trace.decisions;
+    const skipped = decisions.filter((d) => d.outcome === 'skipped');
+    for (const d of skipped) {
+      assert.doesNotMatch(d.evidence, /earlier model answered/);
+      if (reason) assert.match(d.evidence, new RegExp(reason));
+    }
+  }
+  for (const [states, reason] of [
+    [['status-400', 'healthy'], /provider HTTP 400 does not cascade/],
+    [['stream-failure', 'healthy'], /streamed output had begun/],
+  ]) {
+    const result = runFallbackForTrace(states);
+    const skipped = exchangesFor(result, { prompt: 'hello', needed: estimateTokens('hello') })[0].trace.decisions.filter((d) => d.outcome === 'skipped');
+    assert.equal(skipped.length, 1);
+    assert.match(skipped[0].evidence, reason);
+    assert.doesNotMatch(skipped[0].evidence, /earlier model answered/);
+  }
+});
+
 test('nothing secret and nothing real in a trace: .example hosts, labelled mock credentials, no token-shaped value', () => {
   for (const s of SCENARIOS) {
     const text = JSON.stringify(exchangesOf(s));
@@ -53,7 +83,7 @@ test('the API returns the trace with the run and the scenario', async () => {
     assert.equal(run.trace.exchanges.length, 3);
     assert.equal(run.trace.exchanges[1].status, 429);
     const sc = (await lab.send('POST', '/api/scenario/slow-primary-timeout', {})).json;
-    assert.equal(sc.trace.exchanges[1].status, 504);
+    assert.equal(sc.trace.exchanges[1].status, 408);
     assert.equal(sc.result.totals.latencyMs, 3400);
   } finally { await lab.close(); }
 });

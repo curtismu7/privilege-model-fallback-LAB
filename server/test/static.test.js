@@ -9,7 +9,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const files = [];
 (function walk(d) {
   for (const n of fs.readdirSync(d)) {
-    if (['node_modules', '.git'].includes(n)) continue;
+    if (['node_modules', '.git', 'dist'].includes(n)) continue; // generated dependency bundles are checked by their source/pin tests
     const p = path.join(d, n);
     if (fs.statSync(p).isDirectory()) walk(p); else files.push(p);
   }
@@ -50,7 +50,7 @@ test('the banner says what is simulated and labels the rest UNVERIFIED; the unve
   assert.match(BANNER, /2026-11-21 release notes/);
   assert.match(BANNER, /UNVERIFIED/);
   assert.doesNotMatch(BANNER, /rate.?limit/i, 'no claim about a gateway\'s own rate-limit refusals');
-  assert.ok(UNVERIFIED.some((u) => /overloaded/.test(u)) && UNVERIFIED.some((u) => /retry/.test(u)) && UNVERIFIED.some((u) => /mid-stream/.test(u)) && UNVERIFIED.some((u) => /guard/.test(u)));
+  assert.ok(UNVERIFIED.some((u) => /overloaded/.test(u)) && UNVERIFIED.some((u) => /retry/.test(u)) && UNVERIFIED.some((u) => /late stream failure/.test(u) && /no fallback after output begins/.test(u) && /Real is non-streaming/.test(u)) && UNVERIFIED.some((u) => /guard/.test(u)));
 });
 
 test('node:test is run with a glob, never a directory', () => {

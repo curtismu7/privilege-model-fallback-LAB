@@ -58,6 +58,8 @@ describe("stale messages go away", () => {
     await screen.findByTestId("mode-error-banner");
     await user.click(screen.getByTestId("reset"));
     await waitFor(() => expect(screen.queryByTestId("mode-error-banner")).toBeNull());
+    // userEvent waits for the click, not the async Reset handler. Wait for its reload to release the shared busy lock.
+    await waitFor(() => expect(screen.getByTestId("mode-real")).toBeEnabled());
     await user.click(screen.getByTestId("mode-real"));
     await screen.findByTestId("mode-error-banner");
     await user.selectOptions(screen.getByTestId("vertical-select"), "finance");

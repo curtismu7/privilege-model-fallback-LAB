@@ -14,14 +14,14 @@ export function buildPack() {
   const stories = STORIES.map(({ file, ...s }) => ({ file, ...fillDeep(s, cast) }));
   const terms = {
     'primary-healthy': ['model-fallback'], 'primary-down': ['model-fallback'], 'primary-overloaded': ['model-fallback', 'unverified-model'], 'primary-out-of-budget': ['model-fallback', 'per-model-budget'],
-    'fallback-different-provider': ['model-fallback'], 'both-budgets-exhausted': ['per-model-budget', 'named-refusal'], 'both-providers-down': ['named-refusal'], 'one-model-chain': ['named-refusal'], 'slow-primary-timeout': ['model-fallback'],
+    'fallback-different-provider': ['model-fallback'], 'both-budgets-exhausted': ['per-model-budget', 'named-refusal'], 'both-providers-down': ['named-refusal'], 'one-model-chain': ['named-refusal'], 'slow-primary-timeout': ['model-fallback'], 'gateway-rate-limited': ['named-refusal'], 'primary-connection-failure': ['model-fallback'],
   };
   return {
     schema: 'demo-content-pack/1',
     id: 'privilege-model-fallback-lab',
     title: 'Privilege model fallback LAB',
     version,
-    demo: { id: 'privilege-model-fallback-lab', name: 'Privilege model fallback LAB', catalog: 'D000', baseUrl: 'http://localhost:7836', doctor: '/api/health', tags: ['llm', 'fallback', 'budget', 'privilege', 'simulated', 'mock-only'] },
+    demo: { id: 'privilege-model-fallback-lab', name: 'Privilege model fallback LAB', catalog: 'D000', baseUrl: 'http://localhost:7836', doctor: '/api/health', tags: ['llm', 'fallback', 'budget', 'privilege', 'simulated', 'mock', 'real'] },
     glossary: [
       { id: 'model-fallback', term: 'Model fallback', definition: 'An LLM key names a second model that answers when the first is down, overloaded or out of budget. The fallback can be on a different provider. This is the only claim taken from the 2026-11-21 release notes; how a call is ordered, retried or named in the response is this lab\'s own model.', aliases: ['fallback model', 'second model'] },
       { id: 'per-model-budget', term: 'Per-model budget', definition: 'Each model on the key carries its own token budget, so a fallback answers within a known ceiling and its spend is charged to its own ledger, not the primary\'s.', aliases: ['fallback budget', 'token ledger'] },

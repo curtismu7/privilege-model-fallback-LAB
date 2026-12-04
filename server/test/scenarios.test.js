@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SCENARIOS, checkExpectation, runScenario, scenarioById } from '../src/scenarios.js';
 
-test('the scenario table has the nine scenarios, unique ids, every one with an expected result', () => {
+test('the scenario table has eleven scenarios, unique ids, every one with an expected result', () => {
   assert.deepEqual(SCENARIOS.map((s) => s.id), [
     'primary-healthy', 'primary-down', 'primary-overloaded', 'primary-out-of-budget', 'fallback-different-provider',
-    'both-budgets-exhausted', 'both-providers-down', 'one-model-chain', 'slow-primary-timeout',
+    'both-budgets-exhausted', 'both-providers-down', 'gateway-rate-limited', 'one-model-chain', 'primary-connection-failure', 'slow-primary-timeout',
   ]);
   assert.equal(new Set(SCENARIOS.map((s) => s.id)).size, SCENARIOS.length);
   for (const s of SCENARIOS) assert.ok(s.expect && s.title && s.summary, s.id);
@@ -30,7 +30,7 @@ test('scenario specifics a reader would check', () => {
   assert.equal(r.refusal.code, 'all_budgets_exhausted');
   assert.match(r.refusal.message, /model-a-large.*model-a-small/);
   assert.equal(runScenario('one-model-chain').result.refusal.fallbackConfigured, false);
-  assert.equal(runScenario('slow-primary-timeout').result.attempts[0].status, 504);
+  assert.equal(runScenario('slow-primary-timeout').result.attempts[0].status, 408);
 });
 
 test('a scenario starts clean every time and does not leak state between runs', () => {

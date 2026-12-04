@@ -7,9 +7,9 @@ const h = useLabHarness();
 const name = (m) => `${m.provider}/${m.model}`;
 
 describe("Fallback page: scenarios", () => {
-  it("has a button for each of the nine scenarios and an empty state before any run", async () => {
+  it("has a button for each of the eleven scenarios and an empty state before any run", async () => {
     await h.mount();
-    expect(SCENARIOS).toHaveLength(9);
+    expect(SCENARIOS).toHaveLength(11);
     await screen.findByTestId("scenarios");
     for (const s of SCENARIOS) expect(screen.getByTestId(`scenario-${s.id}`)).toHaveTextContent(s.title);
     expect(screen.getByTestId("result-empty")).toBeInTheDocument();
@@ -37,7 +37,8 @@ describe("Fallback page: scenarios", () => {
       // the attempts table has the expected reasons in order, the budgets match the spend, and the verdict says it equals the expectation
       expect(screen.getAllByTestId(/^attempt-\d+$/)).toHaveLength(s.expect.reasons.length);
       const reasonsShown = screen.getAllByTestId(/^attempt-\d+$/).map((r) => r.textContent);
-      s.expect.reasons.forEach((reason, i) => expect(reasonsShown[i], reason).toMatch(reason === "served" ? /served/ : reason === "out_of_budget" ? /out of budget/ : reason === "provider_down" ? /down/ : reason === "provider_overloaded" ? /overloaded/ : /timed out/));
+      const reasonWords = { served: /served/, out_of_budget: /out of budget/, provider_down: /down/, provider_overloaded: /overloaded/, gateway_rate_limited: /rate limited/, connection_failure: /connection failed/, stream_failure: /stream failed/ };
+      s.expect.reasons.forEach((reason, i) => expect(reasonsShown[i], reason).toMatch(reasonWords[reason] || /timed out/));
       s.expect.spent.forEach((n, i) => expect(screen.getByTestId(`meter-${i}`)).toHaveTextContent(new RegExp(`^.*${n} of \\d+ tokens spent`)));
       expect(text("expectation")).toMatch(/matches the expectation/);
       expect(text("verdict")).toContain(s.title);
@@ -121,6 +122,50 @@ describe("Fallback page: your own key and run", () => {
     fireEvent.change(screen.getByTestId("prompt"), { target: { value: "x".repeat(20001) } });
     await user.click(screen.getByTestId("run"));
     expect(await screen.findByTestId("run-error")).toHaveTextContent(/over 20000 characters/);
+  });
+
+  it("resetting the budget period restores primary eligibility without charging the failed attempt", async () => {
+    const user = await h.mount();
+    await screen.findByTestId("chain-editor");
+    // One default-prompt answer exactly exhausts the primary. Reset restores that 128-token budget.
+    fireEvent.change(screen.getByTestId("chain-budget-0"), { target: { value: "128" } });
+    await user.click(screen.getByTestId("chain-save"));
+    await screen.findByTestId("chain-saved");
+    await user.click(screen.getByTestId("run"));
+    await screen.findByTestId("verdict");
+    expect(text("served-by")).toBe("provider-a/model-a-large");
+    expect(screen.getByTestId("meter-0")).toHaveTextContent("128 of 128 tokens spent");
+    await user.selectOptions(screen.getByTestId("chain-state-0"), "healthy");
+    await user.selectOptions(screen.getByTestId("chain-state-1"), "down");
+    await user.clear(screen.getByTestId("prompt"));
+    await user.type(screen.getByTestId("prompt"), "one two three four five");
+    await user.click(screen.getByTestId("run"));
+    await waitFor(() => expect(text("refusal-code")).toBe("chain_exhausted"));
+    expect(text("refusal-providers")).toContain("provider-a/model-a-small");
+    await user.click(screen.getByTestId("budget-reset"));
+    await screen.findByTestId("budget-reset-status");
+    expect(text("budget-reset-status")).toBe("Budget period reset: both Mock budgets are restored.");
+    await waitFor(() => expect(screen.getByTestId("chain-row-0")).toHaveTextContent("0 of 128 tokens spent"));
+    expect((await h.lab.json("/api/chain")).ledgers.map((l) => l.spent)).toEqual([0, 0]);
+    expect(screen.getByTestId("chain-row-1")).toHaveTextContent("0 of 500 tokens spent");
+    await user.selectOptions(screen.getByTestId("chain-state-1"), "healthy");
+    await user.click(screen.getByTestId("run"));
+    await waitFor(() => expect(text("served-by")).toBe("provider-a/model-a-large"));
+    expect(screen.getAllByTestId(/^attempt-\d+$/)).toHaveLength(1);
+  });
+
+  it("a late stream failure shows labelled partial output, no serving model or fallback, and its explicit partial-output charge", async () => {
+    const user = await h.mount();
+    await screen.findByTestId("chain-editor");
+    await user.selectOptions(screen.getByTestId("chain-state-0"), "stream-failure");
+    await user.click(screen.getByTestId("run"));
+    await screen.findByTestId("verdict");
+    expect(text("refusal-code")).toBe("stream_failure");
+    expect(screen.queryByTestId("served-by")).toBeNull();
+    expect(screen.getAllByTestId(/^attempt-\d+$/)).toHaveLength(1);
+    expect(text("partial-answer")).toMatch(/Partial output \(lab mock\).*model-a-large/);
+    expect(text("verdict")).toContain("128 tokens, to the model that produced the partial output");
+    expect(text("meters")).toContain("The stream-failure control explicitly charges the model that produced partial output");
   });
 
   it("an unreachable server is named in the result area, not left blank", async () => {

@@ -1,16 +1,27 @@
 // Runtime netguard: zero real outbound. Every non-loopback socket, DNS lookup, fetch and UDP send is refused and recorded.
-// Everything in this lab is in-process (mock providers, lab clock), so nothing has a reason to leave the machine: there is no allowlist.
+// Every engine here runs in-process on a lab clock, so nothing in this app has a reason to leave the machine.
 import dns from 'node:dns';
 import net from 'node:net';
 import dgram from 'node:dgram';
 import { isLoopbackHost } from './safety.js';
 
 let active = null;
-const isLiteralIp = (h) => typeof h === 'string' && net.isIP(h) !== 0;
 
-export function installNetguard() {
+export function installNetguard(allow = []) {
   if (active) return active;
-  const mayLeave = (h) => isLoopbackHost(h);
+  // The static allowlist is empty: Mock makes zero real outbound calls and only loopback may be reached. Real adds exactly one more, and only
+  // while it is on: allowWhile() takes a function that returns the one configured gateway host name (lower case) or null (Mock, not configured).
+  let dynamicHost = () => null;
+  const allowed = new Set(allow.map((h) => String(h).toLowerCase()).filter(Boolean));
+  // A literal IP address needs no name lookup: listen() on an opted-in bind address (PSC_BIND=192.0.2.7) still goes through dns.lookup, which returns the
+  // literal untouched and sends nothing. Connecting to that address is still refused by the socket guard.
+  const literalIp = (h) => net.isIP(String(h)) !== 0;
+  const mayLeave = (h) => {
+    const name = String(h).toLowerCase();
+    if (isLoopbackHost(name) || allowed.has(name)) return true;
+    const gw = dynamicHost();
+    return typeof gw === 'string' && gw !== '' && name === gw;
+  };
   const attempts = [];
   const real = {
     connect: net.Socket.prototype.connect, lookup: dns.lookup, fetch: globalThis.fetch, send: dgram.Socket.prototype.send,
@@ -50,9 +61,9 @@ export function installNetguard() {
     return real.connect.apply(this, args);
   };
   dns.lookup = function guardedLookup(host, ...rest) {
-    // listen() resolves its bind address through lookup, even a literal IP. A literal IP (a container's 0.0.0.0 wildcard bind, or a LAN address the
-    // owner opted into with PMF_BIND) needs no name server, so the lookup is not outbound; connecting to it is still refused by the socket guard above.
-    if (!mayLeave(host) && !isLiteralIp(host)) {
+    // listen() resolves its bind address through lookup. A wildcard bind (the container's 0.0.0.0 bind) is not outbound,
+    // and connecting to it is still refused by the socket guard above, so only the lookup is allowed.
+    if (!mayLeave(host) && !literalIp(host) && host !== '0.0.0.0' && host !== '::') {
       attempts.push(`dns:${host}`);
       const cb = rest.find((r) => typeof r === 'function');
       return cb?.(new Error(`network blocked: ${host}`));
@@ -60,7 +71,7 @@ export function installNetguard() {
     return real.lookup.call(dns, host, ...rest);
   };
   dns.promises.lookup = async function guardedPromiseLookup(host, ...rest) {
-    if (!mayLeave(host) && !isLiteralIp(host)) { attempts.push(`dns:${host}`); throw new Error(`network blocked: ${host}`); }
+    if (!mayLeave(host) && !literalIp(host) && host !== '0.0.0.0' && host !== '::') { attempts.push(`dns:${host}`); throw new Error(`network blocked: ${host}`); }
     return real.plookup.call(dns.promises, host, ...rest);
   };
   globalThis.fetch = async function guardedFetch(input, init) {
@@ -79,6 +90,10 @@ export function installNetguard() {
   };
   active = {
     attempts,
+    // The one Real exception: a function that names the single gateway host while Real is on and configured, else null. A second call replaces the first.
+    allowWhile(fn) { dynamicHost = typeof fn === 'function' ? fn : () => null; },
+    wouldAllow: (host) => mayLeave(host),
+    allow(host) { const h = String(host || '').toLowerCase(); if (h) allowed.add(h); },
     restore() {
       for (const [holder, name, orig] of savedResolvers) holder[name] = orig;
       dns.promises.lookup = real.plookup;

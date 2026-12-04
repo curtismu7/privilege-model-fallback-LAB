@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Privilege model fallback LAB: an LLM key with an ordered chain of models answers from the second model when the first is down, overloaded or out of budget, within the fallback's own budget. Mock providers on a lab clock; no network. Engine, server API and web UI (Mock only).",
+  "description": "Privilege model fallback LAB: an LLM key with an ordered chain of models answers from the second model when the first is down, overloaded or out of budget, within the fallback's own budget. Deterministic Mock providers on a lab clock, plus an optional bounded, explicitly configured Real gateway lane. Engine, server API and web UI.",
   "license": "MIT",
   "workspaces": [
     "server",

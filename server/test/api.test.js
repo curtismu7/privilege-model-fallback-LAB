@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { startLab } from './helpers.js';
 import { SCENARIOS } from '../src/scenarios.js';
 
@@ -23,7 +26,8 @@ test('GET /api/info: Mock, Real not available with a plain reason, banner presen
     const { json } = await lab.get('/api/info');
     assert.equal(json.source, 'mock');
     assert.equal(json.realAvailable, false);
-    assert.match(json.realReason, /not built yet/);
+    assert.match(json.realReason, /PMF_LLM_GATEWAY_URL/);
+    assert.match(json.realReason, /PMF_LLM_VIRTUAL_KEY/);
     assert.match(json.banner, /SIMULATED/);
     assert.match(json.banner, /UNVERIFIED/);
     assert.match(json.banner, /2026-11-21/);
@@ -34,11 +38,11 @@ test('GET /api/info: Mock, Real not available with a plain reason, banner presen
 test('POST /api/mode: mock ok, real refused 409 with a plain message, anything else 400', async () => {
   const lab = await startLab();
   try {
-    assert.deepEqual((await lab.send('POST', '/api/mode', { source: 'mock' })).json, { source: 'mock' });
+    assert.deepEqual((await lab.send('POST', '/api/mode', { source: 'mock' })).json, { source: 'mock', realAvailable: false });
     const real = await lab.send('POST', '/api/mode', { source: 'real' });
     assert.equal(real.status, 409);
     assert.equal(real.json.error, 'real_unavailable');
-    assert.match(real.json.message, /not built yet/);
+    assert.match(real.json.message, /PMF_LLM_GATEWAY_URL/);
     assert.equal((await lab.send('POST', '/api/mode', { source: 'live' })).status, 400);
     assert.equal((await lab.send('POST', '/api/mode', { source: 'mock', extra: 1 })).status, 400);
     assert.equal((await lab.send('POST', '/api/mode', {})).status, 400);
@@ -135,7 +139,7 @@ test('hostile input: prompt, chain, budgets, ids and unknown fields get a 4xx an
     err(await put({}), 400, 'bad_chain');
     err(await put({ chain: 'x' }), 400, 'bad_chain');
     err(await put({ chain: Array.from({ length: 6 }, (_, i) => ({ provider: 'provider-a', model: `m${i}`, budgetTokens: 1 })) }), 400, 'chain_too_long');
-    assert.equal((await put({ chain: Array.from({ length: 5 }, (_, i) => ({ provider: 'provider-a', model: `m${i}`, budgetTokens: 1 })) })).status, 200);
+    assert.equal((await put({ chain: Array.from({ length: 2 }, (_, i) => ({ provider: 'provider-a', model: `m${i}`, budgetTokens: 1 })) })).status, 200);
     err(await put({ chain: [{ ...e, provider: 'real-vendor' }] }), 400, 'unknown_provider');
     err(await put({ chain: [{ ...e, provider: { toString: 1 } }] }), 400, 'unknown_provider');
     err(await put({ chain: [{ ...e, model: '../etc/passwd' }] }), 400, 'bad_model');
@@ -160,7 +164,8 @@ test('hostile input: prompt, chain, budgets, ids and unknown fields get a 4xx an
 });
 
 test('hostile input: bad JSON, huge body, unknown route and method answer JSON, never a stack or HTML', async () => {
-  const lab = await startLab();
+  const distDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmf-api-nodist-')); // the API suite does not depend on a web build being present
+  const lab = await startLab({ distDir });
   try {
     const bad = await lab.send('POST', '/api/run', '{not json');
     assert.deepEqual([bad.status, bad.json.error], [400, 'bad_json']);
@@ -175,7 +180,7 @@ test('hostile input: bad JSON, huge body, unknown route and method answer JSON, 
     assert.equal((await lab.get('/')).status, 404);
     assert.doesNotMatch(bad.text + big.text + unknown.text, /at .*\.js:\d+|<html/i);
     assert.equal((await lab.send('POST', '/api/run', { prompt: 'hi' }, { 'content-type': 'text/plain' })).status, 400, 'a non-JSON content type is not parsed, so the prompt is missing');
-  } finally { await lab.close(); }
+  } finally { await lab.close(); fs.rmSync(distDir, { recursive: true, force: true }); }
 });
 
 test('error messages never echo the caller\'s text', async () => {

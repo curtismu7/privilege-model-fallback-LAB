@@ -2,7 +2,7 @@
 
 <!-- The source for the Talk track view and the presenter mode. Written once with {{castBrand}}-style tokens; the four vertical packs
      (airlines, retail, health, finance) and customer.config.json fill them. A test fails on a token no pack defines. A heading that starts with
-     "S01:" to "S09:" belongs to the story of the same number. Keep every section short enough to say in a minute. -->
+     "S01:" to "S11:" belongs to the story of the same number. Keep every section short enough to say in a minute. -->
 
 ## Before you start
 
@@ -12,11 +12,11 @@ The story is told for {{castBrand}}, an invented example. The verticals change t
 
 ## What is simulated, and what is not
 
-Everything is simulated: the mock LLM key, the model providers (healthy, down, overloaded, timeout, slow), the token ledger per model and the lab clock. Nothing leaves this machine, and a guard refuses any outbound call. Real mode is not built; its toggle is disabled with the reason.
+The deterministic scenarios are simulated: the mock LLM key, the model providers, the token ledger per model and the lab clock. Without gateway settings the guard refuses every outbound call. With both settings the optional Real lane sends one bounded request to that gateway and shows only observed response fields; a failed Real request never becomes a Mock answer.
 
 Say plainly that the lab does not know what overloaded means in the product, whether a retry comes before the fallback, what happens when a model fails mid-stream, whether the guard runs again on the fallback's answer, or what the refusal says. The Limits page lists each of these. Do not present any of them as a Ping statement.
 
-Say also what the lab makes no claim about: whether a gateway's own rate-limit refusal can trigger a fallback. That is an open question, not an answer.
+For this release-contract demo, a gateway's own rate-limit refusal never triggers the lab's fallback. That is the demonstrated policy, not a claim about unseen gateway logs.
 
 ## S01: The primary answers, nothing falls back
 
@@ -50,13 +50,21 @@ Both providers fail, so the refusal is all_providers_failed and names each model
 
 A key with a single model, and that model is down. The refusal is no_fallback_configured and says so. This is the cue to add a second model to {{castKey}}.
 
+## S10: Gateway 429: no fallback permission
+
+Contrast this refusal with the provider-origin 429. Here the gateway or key rate limit stops the run immediately. The fallback is not called, no fallback header is invented and Real mode never replaces this error with a mock answer.
+
+## S11: A connection failure before any reply
+
+The primary is unreachable before it returns an HTTP status. The second model answers and only that serving model is charged. The provider trace says that no response arrived rather than inventing an HTTP 0.
+
 ## S09: A slow primary hits the timeout
 
-The primary is slow, ten times its normal latency, and the key's timeout is 3000 ms, so the call times out with a 504 after 3000 ms of lab time. Then the second model answers. The lab clock shows the cost: the timeout plus the second model's latency, 3400 ms in all.
+The primary is slow, ten times its normal latency, and the key's timeout is 3000 ms, so this release-contract lab surfaces a provider-origin 408 after 3000 ms of lab time. Then the second model answers. The lab clock shows the cost: the timeout plus the second model's latency, 3400 ms in all.
 
 ## What this run left behind
 
-Open the panel under the result. It lists, in time order, what the run left behind for observability: the key's budget decisions and the provider replies. Every row is tagged simulated: the lab's mock computed it, nothing was read from a product log. Where a layer has nothing the panel says so. The lab never claims that a product logged an event.
+Open the panel under the result. Mock lists its computed budget decisions and provider replies as simulated rows. Real lists the observed HTTP response, usage and allowed headers as response evidence only; it does not infer an internal fallback decision. Where a layer has no evidence the panel says so. Neither mode reads a product log nor claims that a product logged an event.
 
 ## Closing
 

@@ -1,8 +1,9 @@
 // One Express app. /api = health, info, mode, chain (the key's config), run, scenarios, scenario, reset.
 // One in-memory lab state per WORKSPACE (rule 13, header X-Workspace, default "default"): a key (chain + one ledger per model), a lab clock,
 // the last run and a short run log. Scenarios never touch the key. The web page is served from web/dist when it has been built.
-// Mock only: there is no Real mode yet, so the toggle's Real side answers 409 with a plain reason (rule 19).
+// Mock and Real (rule 19): source, displayed call counters and results are per workspace; Real's safety ceilings/in-flight lock are process-wide. Real is a bounded read-only call, never a mock fallback.
 // A refused run is a normal result ({ok:false, refusal}) with HTTP 200: the product's real refusal status is UNVERIFIED, so none is imitated.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,11 +12,13 @@ import { hostCheck, sameOriginWrites } from './safety.js';
 import { createHealth } from './health.js';
 import { runChecks, allPassed } from './doctor.js';
 import { createClock } from './model-gateway-sim/labClock.js';
-import { PROVIDER_STATES } from './model-gateway-sim/providerStub.js';
-import { createKey, estimateTokens, ledgerSnapshots, runFallback } from './fallback.js';
+// Provider-state controls extend the pinned simulator's healthy/down/overloaded/timeout/slow vocabulary.
+import { createKey, estimateTokens, ledgerSnapshots, resetBudgetPeriod, runFallback } from './fallback.js';
 import { DEFAULT_CHAIN, DEFAULT_PROMPT, SCENARIOS, runScenario, scenarioById } from './scenarios.js';
-import { KNOWN_PROVIDERS, LIMITS, onlyKeys, validateConfig, validatePrompt, validateProviderStates } from './validate.js';
-import { BANNER, LAB_ID, LAB_MODEL, LAB_NAME, NOT_CLAIMED, REAL_UNAVAILABLE, SOURCED, UNVERIFIED } from './data.js';
+import { FALLBACK_PROVIDERS, KNOWN_PROVIDERS, LIMITS, PROVIDER_CONTROLS, onlyKeys, validateConfig, validatePrompt, validateProviderStates } from './validate.js';
+import { BANNER, LAB_ID, LAB_MODEL, LAB_NAME, NOT_CLAIMED, SOURCED, UNVERIFIED } from './data.js';
+import { REAL_LIMITS, createRealGateway } from './realGateway.js';
+import { realExchangeFor } from './realTrace.js';
 import { InputError, refuse } from './errors.js';
 import { DEFAULT_PORT } from './safety.js';
 import { createWorkspaces, workspaceFrom, WorkspaceError } from './workspaces.js';
@@ -24,6 +27,7 @@ import { buildStories } from './stories.js';
 import { buildTalkTrack } from './talkTrack.js';
 import { DIAGRAM_NAMES, buildDiagram, hasDiagram } from './diagramData.js';
 import { MAX_RUNS, STREAMS, buildRunRecord, decisionLine, eventsFor } from './runObs.js';
+import { buildRealRunRecord, realDecisionLine, realEventsFor } from './realObs.js';
 import { exchangesFor } from './runTrace.js';
 import { RunObsError } from './runObservability.js';
 import pkg from '../package.json' with { type: 'json' };
@@ -33,6 +37,9 @@ export const ROUTES = {
   '/api/mode': ['GET', 'POST'],
   '/api/chain': ['GET', 'PUT'],
   '/api/run': ['POST'],
+  '/api/real': ['GET'],
+  '/api/real/run': ['POST'],
+  '/api/budget-period/reset': ['POST'],
   '/api/scenarios': ['GET'],
   '/api/scenario/:id': ['POST'],
   '/api/reset': ['POST'],
@@ -48,17 +55,21 @@ const DEFAULT_CONFIG = () => ({ chain: DEFAULT_CHAIN.map((e) => ({ ...e })), tim
 const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../web/dist');
 
 // One workspace's state. `lastRun` is the run the observability panel shows (a live run or a scenario run); `log` is a short summary list.
-function createLabState() {
+function createLabState({ source = 'mock' } = {}) {
   let config = DEFAULT_CONFIG();
   let clock = createClock(0);
   let key = createKey(config, clock);
   let seq = 0;
   return {
+    source,
+    realCalls: [],
     config: () => config,
     key: () => key,
     clock: () => clock,
     configure(next) { config = next; key = createKey(config, clock); }, // new ledgers, same clock
     nextRunId: () => `run-${++seq}`,
+    evidenceGeneration: 0,
+    refresh() { config = DEFAULT_CONFIG(); clock = createClock(0); key = createKey(config, clock); this.lastRun = null; this.log = []; },
     lastRun: null,
     log: [],
   };
@@ -68,10 +79,15 @@ const sayLine = (line) => process.stdout.write(`${line}\n`);
 
 export function createApp({
   health = createHealth({ demoId: LAB_ID, demoName: LAB_NAME, version: pkg.version, runChecks, allPassed }),
-  env = process.env, customer = loadCustomerConfig({ env }), log = sayLine, now = Date.now, distDir = DIST,
+  env = process.env, customer = loadCustomerConfig({ env }), log = sayLine, now = Date.now, distDir = DIST, netguard = null,
+  gatewayTestOverride = null, gateway = createRealGateway({ env, now, log, testOverride: gatewayTestOverride }),
 } = {}) {
-  const workspaces = createWorkspaces({ build: () => createLabState() });
+  const workspaces = createWorkspaces({ build: () => createLabState({ source: gateway.available() ? 'real' : 'mock' }) });
+  // Real is request-scoped. Concurrent workspaces cannot change which request unlocks the one configured host.
   const app = express();
+  const requestWorkspace = new AsyncLocalStorage();
+  netguard?.allowWhile(() => gateway.allowedHost(requestWorkspace.getStore()));
+  app.use((req, _res, next) => requestWorkspace.run(null, next));
   app.disable('x-powered-by');
   app.use(hostCheck);
   app.use(sameOriginWrites);
@@ -95,7 +111,12 @@ export function createApp({
   // The workspace of a request (rule 13): a bad X-Workspace is a 400 with a message, never silently the default.
   // X-Workspace-Fresh says whether this request had to CREATE the workspace (1) or found it (0): a tab that already used its id and now gets 1 knows the server
   // forgot it (restart, or more than 20 workspaces) and that it is looking at the defaults.
-  const wsOf = (req, res) => { const { ws, created } = workspaces.acquire(workspaceFrom(req)); res.set('X-Workspace-Fresh', created ? '1' : '0'); return ws; };
+  const wsOf = (req, res) => {
+    const { ws, created } = workspaces.acquire(workspaceFrom(req));
+    res.set('X-Workspace-Fresh', created ? '1' : '0');
+    requestWorkspace.enterWith(ws);
+    return ws;
+  };
 
   // Every run, live or scenario, leaves the same things behind: one stdout line per decision, the last-run record for the panel and a log line.
   function recordRun(ws, { kind, scenarioId = null, prompt, result }) {
@@ -103,32 +124,71 @@ export function createApp({
     const baseMs = now();
     const events = eventsFor(result, { needed: estimateTokens(prompt), baseMs });
     for (const e of events) log(decisionLine(e, runId));
-    ws.lastRun = { id: runId, startedAt: new Date(baseMs).toISOString(), endedAt: new Date(baseMs + result.totals.latencyMs).toISOString(), events, kind, scenarioId };
+    ws.lastRun = { id: runId, startedAt: new Date(baseMs).toISOString(), endedAt: new Date(baseMs + result.totals.latencyMs).toISOString(), events, kind, scenarioId, source: 'mock' };
     ws.log = [{ runId, at: ws.lastRun.startedAt, kind, scenarioId, ok: result.ok, servedBy: result.servedBy ? `${result.servedBy.provider}/${result.servedBy.model}` : null, refusal: result.refusal?.code ?? null, attempts: result.totals.attempts }, ...ws.log].slice(0, MAX_RUNS);
     return { runId, trace: { exchanges: exchangesFor(result, { prompt, needed: estimateTokens(prompt) }) } };
   }
 
   const chainView = (ws) => ({
     chain: ws.config().chain, timeoutMs: ws.config().timeoutMs, ledgers: ledgerSnapshots(ws.key()), clockMs: ws.clock().now(),
-    limits: LIMITS, knownProviders: KNOWN_PROVIDERS, providerStates: PROVIDER_STATES,
+    budgetPeriod: { startedAtMs: ws.key().periodStartedAt, durationMs: LIMITS.defaultBudgetPeriodMs, note: 'Lab control: resetting the period restores both budgets; automatic wall-clock expiry is not modelled.' },
+    limits: LIMITS, knownProviders: KNOWN_PROVIDERS, providerStates: PROVIDER_CONTROLS, fallbackProviders: FALLBACK_PROVIDERS,
   });
 
-  api.get('/info', (req, res) => res.json({
-    lab: LAB_NAME, id: LAB_ID, version: pkg.version, tier: 'Demo', source: 'mock', realAvailable: false, realReason: REAL_UNAVAILABLE,
-    banner: BANNER, sourced: SOURCED, labModel: LAB_MODEL, unverified: UNVERIFIED, notClaimed: NOT_CLAIMED, defaultPrompt: DEFAULT_PROMPT, limits: LIMITS, workspace: workspaceFrom(req), name: customer.config.name,
-  }));
+  api.get('/info', (req, res) => {
+    const ws = wsOf(req, res);
+    res.json({
+      lab: LAB_NAME, id: LAB_ID, version: pkg.version, tier: 'Demo', source: gateway.mode.get(ws), realAvailable: gateway.available(), realReason: gateway.reason(),
+      banner: BANNER, sourced: SOURCED, labModel: LAB_MODEL, unverified: UNVERIFIED, notClaimed: NOT_CLAIMED, defaultPrompt: DEFAULT_PROMPT, limits: LIMITS, workspace: workspaceFrom(req), name: customer.config.name,
+    });
+  });
 
-  api.get('/mode', (_req, res) => res.json({ source: 'mock', realAvailable: false, realReason: REAL_UNAVAILABLE }));
+  api.get('/mode', (req, res) => { const ws = wsOf(req, res); res.json({ source: gateway.mode.get(ws), realAvailable: gateway.available(), realReason: gateway.reason() }); });
   api.post('/mode', (req, res) => {
     onlyKeys(req.body, ['source'], 'the mode request');
-    if (req.body.source === 'mock') return res.json({ source: 'mock' });
-    if (req.body.source === 'real') return res.status(409).json({ error: 'real_unavailable', message: REAL_UNAVAILABLE, source: 'mock' });
-    throw refuse('bad_source', 'source must be "mock" or "real"');
+    if (!['mock', 'real'].includes(req.body.source)) throw refuse('bad_source', 'source must be "mock" or "real"');
+    const ws = wsOf(req, res);
+    const out = gateway.mode.set(req.body.source, ws);
+    if (!out.ok) return res.status(out.status).json({ error: out.error, message: out.message, source: out.source });
+    ws.evidenceGeneration++;
+    ws.lastRun = null; // no stale Mock evidence under the Real label, or the reverse
+    ws.log = []; // completed-run history ends at the same evidence boundary, including when switching back
+    res.json({ source: out.source, realAvailable: out.realAvailable });
+  });
+
+  api.get('/real', (req, res) => res.json(gateway.status(wsOf(req, res))));
+  api.post('/real/run', async (req, res, next) => {
+    try {
+      onlyKeys(req.body, ['prompt'], 'the Real run request');
+      validatePrompt(req.body.prompt);
+      if (req.body.prompt.length > REAL_LIMITS.maxPromptChars) throw refuse('prompt_too_long', `a Real prompt is at most ${REAL_LIMITS.maxPromptChars} characters`);
+      const ws = wsOf(req, res);
+      const evidenceGeneration = ws.evidenceGeneration;
+      const out = await gateway.run(req.body.prompt, ws);
+      if (out.refused) throw refuse(out.refused.code, out.refused.message, out.refused.status);
+      const result = out.result;
+      const baseMs = now() - (result.latencyMs ?? 0);
+      const events = realEventsFor(result, now());
+      // A response cannot undo a mode switch or Reset that happened while it was in flight. Refuse the whole observation:
+      // returning it as data would let a subsequent same-mode run make obsolete response evidence current again.
+      if (evidenceGeneration !== ws.evidenceGeneration) throw refuse('stale_response', 'This Real response arrived after a mode switch or Reset. It was discarded; send a new request if you still want it.', 409);
+      const runId = ws.nextRunId();
+      ws.lastRun = { id: runId, startedAt: new Date(baseMs).toISOString(), endedAt: new Date(baseMs + (result.latencyMs ?? 0)).toISOString(), events, kind: 'real', scenarioId: null, source: 'real' };
+      ws.log = [{ runId, at: ws.lastRun.startedAt, kind: 'real', scenarioId: null, ok: !result.error, servedBy: result.servingModel, refusal: result.error?.code ?? null, attempts: result.sent ? 1 : 0 }, ...ws.log].slice(0, MAX_RUNS);
+      for (const e of events) log(realDecisionLine(e, runId));
+      res.json({ ...result, runId, trace: { exchanges: [realExchangeFor(result, gateway.status(ws).via)] } });
+    } catch (e) { next(e); }
   });
 
   api.get('/chain', (req, res) => res.json(chainView(wsOf(req, res))));
   // A request that will be refused (400, 404) is validated BEFORE the workspace is touched, so it never creates one or evicts another.
   api.put('/chain', (req, res) => { workspaceFrom(req); const config = validateConfig(req.body); const ws = wsOf(req, res); ws.configure(config); res.json(chainView(ws)); });
+  api.post('/budget-period/reset', (req, res) => {
+    onlyKeys(req.body ?? {}, [], 'the budget-period reset request');
+    const ws = wsOf(req, res);
+    resetBudgetPeriod(ws.key());
+    res.json({ reset: true, budgetPeriod: { startedAtMs: ws.key().periodStartedAt, durationMs: LIMITS.defaultBudgetPeriodMs }, ledgers: ledgerSnapshots(ws.key()) });
+  });
 
   api.post('/run', (req, res) => {
     const id = workspaceFrom(req);
@@ -174,16 +234,21 @@ export function createApp({
 
   // Rule 27: what the last run of this workspace left behind. null before any run.
   api.get('/run-observability', async (req, res, next) => {
-    try { const ws = wsOf(req, res); res.json({ record: await buildRunRecord(ws.lastRun, { clock: now }), run: ws.lastRun ? { id: ws.lastRun.id, kind: ws.lastRun.kind, scenarioId: ws.lastRun.scenarioId } : null, streams: STREAMS }); }
+    try {
+      const ws = wsOf(req, res);
+      const record = ws.lastRun?.source === 'real' ? await buildRealRunRecord(ws.lastRun, { clock: now }) : await buildRunRecord(ws.lastRun, { clock: now });
+      res.json({ record, run: ws.lastRun ? { id: ws.lastRun.id, kind: ws.lastRun.kind, scenarioId: ws.lastRun.scenarioId } : null, streams: STREAMS });
+    }
     catch (e) { next(e); }
   });
   api.get('/log', (req, res) => res.json({ runs: wsOf(req, res).log }));
 
-  // Reset clears this workspace only (its key, clock, last run and log) and starts it again fresh: a deliberate reset is not a forgotten workspace (Fresh 0).
+  // Reset clears this workspace's Mock key, clock and evidence only. Preserve its selected source and Real anti-abuse windows.
   api.post('/reset', (req, res) => {
     const id = workspaceFrom(req);
-    workspaces.reset(id);
-    const { ws } = workspaces.acquire(id);
+    const { ws } = workspaces.acquire(id); // recreate a forgotten workspace, but preserve an existing one's source and counters
+    ws.evidenceGeneration++;
+    ws.refresh();
     res.set('X-Workspace-Fresh', '0');
     res.json({ reset: true, workspace: id, ...chainView(ws) });
   });

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { getChain, getScenarios, putChain } from "../api";
+import { getChain, getScenarios, putChain, resetBudgetPeriod } from "../api";
 import { Card, Chip, Loading } from "../components/Bits.jsx";
 import ChainEditor, { chainProblems } from "./ChainEditor.jsx";
 import Result from "./Result.jsx";
+import RealPanel from "./RealPanel.jsx";
 import { visible } from "../safeText";
 
 const scenarioFromHash = () => { const parts = window.location.hash.replace("#", "").split("/"); return parts[0] === "fallback" && parts[1] ? parts[1] : null; };
@@ -19,6 +20,7 @@ export default function FallbackPage({ lab }) {
   const [runError, setRunError] = useState(null);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState(null);
+  const [budgetNotice, setBudgetNotice] = useState(null);
   const limits = lab.info.limits;
 
   const adopt = useCallback((body) => { setView(body); setDraft(body.chain.map((e) => ({ ...e }))); setTimeoutMs(body.timeoutMs); setStates(body.chain.map(() => "healthy")); }, []);
@@ -55,10 +57,18 @@ export default function FallbackPage({ lab }) {
   const save = async () => {
     setSaving(true); setSaveError(null);
     try {
-      const r = await putChain({ chain: draft.map(({ provider, model, budgetTokens }) => ({ provider, model, budgetTokens })), timeoutMs });
+      const r = await putChain({ chain: draft.map(({ provider, model, budgetTokens, providerFamily, roleArn }) => ({ provider, model, budgetTokens, ...(provider === "bedrock-assumed-role-stub" ? { providerFamily, roleArn } : {}) })), timeoutMs });
       if (!r.ok) { setSaveError(r.body?.message || `HTTP ${r.status}`); return; }
       setView(r.body); setDraft(r.body.chain.map((e) => ({ ...e }))); setTimeoutMs(r.body.timeoutMs);
     } finally { setSaving(false); }
+  };
+  const resetBudget = async () => {
+    setSaveError(null); setBudgetNotice(null);
+    const r = await resetBudgetPeriod();
+    if (!r.ok) { setSaveError(r.body?.message || "The budget period could not be reset."); return; }
+    const c = await getChain();
+    if (c.ok) { setView(c.body); setBudgetNotice("Budget period reset: both Mock budgets are restored."); }
+    else setSaveError(c.body?.message || "The fresh budgets could not be loaded.");
   };
   const loadScenarioKey = (sc) => { setDraft(sc.chain.map((e) => ({ ...e }))); setTimeoutMs(sc.timeoutMs); setStates(sc.providerStates.concat(sc.chain.map(() => "healthy")).slice(0, sc.chain.length)); setPrompt(sc.prompt); setSaveError(null); };
 
@@ -73,7 +83,7 @@ export default function FallbackPage({ lab }) {
     <div className="stack">
       <section className="card" data-testid="scenarios" aria-label="Scenarios">
         <p className="kicker">Scenarios</p>
-        <h2 className="card__title">Nine scripted runs, each with a hand-written expected result</h2>
+        <h2 className="card__title">Eleven scripted runs, each with a hand-written expected result</h2>
         <div className="seg" role="group" aria-label="Scenarios">
           {scenarios.map((s) => <button key={s.id} type="button" aria-pressed={active === s.id} disabled={lab.busy} onClick={() => runScenario(s.id)} data-testid={`scenario-${s.id}`}>{s.title}</button>)}
         </div>
@@ -87,6 +97,11 @@ export default function FallbackPage({ lab }) {
 
       <div className="cols cols--result">
         <div className="stack">
+          <div className="card card--neutral" data-testid="budget-controls">
+            <p><strong>Mock budgets:</strong> primary and fallback have separate ledgers; failed attempts are not charged, except the explicitly labelled partial-output charge in the stream-failure control.</p>
+            <button type="button" onClick={resetBudget} disabled={lab.busy} data-testid="budget-reset">Reset budget period and restore both budgets</button>
+            {budgetNotice && <p className="muted" role="status" data-testid="budget-reset-status">{budgetNotice}</p>}
+          </div>
           <ChainEditor draft={draft} setDraft={setDraft} timeoutMs={timeoutMs} setTimeoutMs={setTimeoutMs} states={states} setStates={setStates}
             limits={limits} providers={view.knownProviders} stateOptions={view.providerStates} ledgers={view.ledgers} onSave={save} saving={saving} saveError={saveError} saved={!!view} dirty={dirty} />
           <section className="card" data-testid="prompt-card">
@@ -101,6 +116,7 @@ export default function FallbackPage({ lab }) {
             </div>
             {runError && <p className="field-error" role="alert" data-testid="run-error">{visible(runError)}</p>}
           </section>
+          <RealPanel lab={lab} />
         </div>
         <div className="stack">
           <Result last={lab.last} obs={lab.obs} source={lab.source || "mock"} />

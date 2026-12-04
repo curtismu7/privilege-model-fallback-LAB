@@ -17,6 +17,9 @@ services:
       PMF_BIND: 0.0.0.0
       LAB_ALLOWED_HOSTS: ${LAB_ALLOWED_HOSTS:-local.ping-devops.com,privilege-model-fallback-lab.local.ping-devops.com}
       CUSTOMER_CONFIG: ${CUSTOMER_CONFIG:-}
+      PMF_LLM_GATEWAY_URL: ${PMF_LLM_GATEWAY_URL:-}
+      PMF_LLM_VIRTUAL_KEY: ${PMF_LLM_VIRTUAL_KEY:-}
+      PMF_LLM_MODEL: ${PMF_LLM_MODEL:-}
     # volumes:
     #   - ./customer.config.json:/config/customer.config.json:ro
     read_only: true
