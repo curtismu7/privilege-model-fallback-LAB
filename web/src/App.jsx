@@ -24,13 +24,13 @@ export const PAGES = [
 // The Real-or-mock modal's lines (it replaces the old simulation banner). The server still sends its own `banner` in /api/info (server tests pin it); the page no longer reads it.
 export const MODE_LINES = {
   mock: "Everything here is simulated: a mock LLM key, mock model providers and a lab clock, and nothing leaves this machine. Only one sentence comes from the 2026-11-21 release notes; every other behaviour is this lab's own model and UNVERIFIED.",
-  real: "Real is one read-only look at a tenant running the 2026-11-21 release, owner-run, and it is not built yet. Everything else on this page stays the lab's own model and UNVERIFIED.",
+  real: "The optional Real lane sends one bounded, non-streaming request to the explicitly configured Privilege gateway and shows only observed request/response evidence. A failed request is never replaced with a Mock answer. The deterministic Mock controls and their provider behavior remain the lab's own model of the 2026-11-21 release contract and UNVERIFIED.",
 };
 // One line per page above the content.
 const PAGE_INTRO = {
   fallback: "An LLM key names an ordered chain of models. Run a scenario or your own prompt: the verdict says which model answered, or names the refusal, then every attempt, each model's own budget and what the run left behind.",
   diagram: "The flow from the app to the models, drawn from diagram-studio data. Drag the boxes, Simulate the arrows, Reset puts everything back.",
-  stories: "Nine stories as data, told for an invented company. Each one opens the scenario it teaches. The talk track is the script behind them.",
+  stories: "Eleven stories as data, told for an invented company. Each one opens the scenario it teaches. The talk track is the script behind them.",
   limits: "Exactly what the release notes say, and what is this lab's own model.",
 };
 // Which talk-track items the presenter sees on each page (ids from the server's talkTrack). The Fallback page shows the story of the scenario in view.
@@ -83,7 +83,7 @@ export default function App() {
     clearScenarioHash();
     setForgotten(false);
     const ok = await lab.reset();
-    setResetMsg(ok ? "Reset: the key is back to its default chain with empty budgets, the lab clock is at zero, the last run is cleared and the diagram is back in place." : "Reset failed on the server; the view was reloaded.");
+    setResetMsg(ok ? "Reset: the key is back to its default chain with empty budgets, the lab clock is at zero, the last run is cleared and the diagram is back in place. Wait for any request already in flight to settle before starting another." : "Reset failed on the server; the view was reloaded.");
   };
 
   const { source, story, info } = lab;
@@ -112,7 +112,7 @@ export default function App() {
           version={info?.version ? `v${info.version}` : null}
           onVersion={() => setAboutOpen((v) => !v)}
           onReset={reset}
-          extra={<ModeToggle source={source || "mock"} info={info} onSwitch={lab.switchMode} />}
+          extra={<ModeToggle source={source || "mock"} info={info} onSwitch={lab.switchMode} busy={lab.busy} />}
         >
           <ShelfLink />
         </TopMenu>

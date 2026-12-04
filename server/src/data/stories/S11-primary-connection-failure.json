@@ -1,0 +1,8 @@
+{
+  "id": "S11",
+  "scenario": "primary-connection-failure",
+  "title": "The primary cannot be reached",
+  "goal": "{{castApp}} asks {{castKey}} for an answer through its primary model.",
+  "obstacle": "The primary connection fails before any HTTP response, so there is no status to show.",
+  "control": "The fallback answers, only its own budget is charged, and the trace says plainly that the failed hop received no response."
+}

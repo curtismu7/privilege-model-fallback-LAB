@@ -67,7 +67,7 @@ test('X-Workspace-Fresh: 1 only when the request had to create the workspace; a 
     assert.equal((await lab.send('POST', '/api/run', { prompt: 'hello there' }, w('tab-a'))).headers.get('x-workspace-fresh'), '0');
     assert.equal((await lab.send('POST', '/api/reset', {}, w('tab-a'))).headers.get('x-workspace-fresh'), '0');
     assert.equal((await lab.get('/api/chain', w('tab-a'))).headers.get('x-workspace-fresh'), '0', 'after a reset the workspace exists');
-    assert.equal((await lab.get('/api/info', w('tab-a'))).headers.get('x-workspace-fresh'), null, 'info does not touch a workspace');
+    assert.equal((await lab.get('/api/info', w('tab-a'))).headers.get('x-workspace-fresh'), '0', 'info reads the existing workspace source without recreating it');
     // more than 20 other workspaces: the least recently used (tab-a) is forgotten, and its next request says so
     for (let i = 0; i < MAX_WORKSPACES; i++) await lab.get('/api/chain', w(`other-${i}`));
     await lab.send('PUT', '/api/chain', { chain: chain1 }, w('other-3'));
@@ -133,21 +133,19 @@ test('the run states are still checked against the workspace\'s own chain length
   } finally { await lab.close(); }
 });
 
-test('a Run from a forgotten workspace whose saved key was longer than the default is recognised: the Fresh signal goes out, nothing loops, and the workspace is the default one afterwards', async () => {
+test('a Run from a forgotten workspace whose saved key had one model is recognised: the Fresh signal goes out and the default two-model key is restored', async () => {
   const lab = await startLab();
   try {
-    const w = { 'x-workspace': 'long-key-tab' };
-    const four = ['m1', 'm2', 'm3', 'm4'].map((model) => ({ provider: 'provider-a', model, budgetTokens: 500 }));
-    assert.equal((await lab.send('PUT', '/api/chain', { chain: four }, w)).status, 200);
-    assert.equal((await lab.send('POST', '/api/run', { prompt: 'hello there', providerStates: ['down', 'down', 'down', 'healthy'] }, w)).status, 200, 'known: four states fit its four models');
+    const w = { 'x-workspace': 'old-key-tab' };
+    assert.equal((await lab.send('PUT', '/api/chain', { chain: chain1 }, w)).status, 200);
+    assert.equal((await lab.send('POST', '/api/run', { prompt: 'hello there', providerStates: ['down'] }, w)).status, 200, 'one state produces a named no-fallback refusal result');
     for (let i = 0; i < MAX_WORKSPACES; i++) await lab.get('/api/chain', { 'x-workspace': `other-${i}` }); // the tab's workspace is forgotten (a restart does the same)
-    const first = await lab.send('POST', '/api/run', { prompt: 'hello there', providerStates: ['down', 'down', 'down', 'healthy'] }, w);
-    assert.equal(first.headers.get('x-workspace-fresh'), '1', 'the tab is told the workspace was forgotten, even though this run is refused');
-    assert.deepEqual([first.status, first.json.error], [400, 'bad_provider_states']);
-    // the workspace now exists with the default key: the tab was told once and reloads its key; the same refusal is now a plain one from a KNOWN workspace
-    // (nothing created, nothing said), and the right number of states runs
-    const again = await lab.send('POST', '/api/run', { prompt: 'hello there', providerStates: ['down', 'down', 'down', 'healthy'] }, w);
-    assert.deepEqual([again.status, again.headers.get('x-workspace-fresh')], [400, null]);
+    const first = await lab.send('POST', '/api/run', { prompt: 'hello there', providerStates: ['down', 'down'] }, w);
+    assert.equal(first.headers.get('x-workspace-fresh'), '1', 'the restored two-model key accepts two states and tells the tab its workspace was forgotten');
+    assert.equal(first.status, 200);
+    // the workspace now exists with the default key: the tab was told once; the same named refusal from a KNOWN workspace has no Fresh header
+    const again = await lab.send('POST', '/api/run', { prompt: 'hello there', providerStates: ['down', 'down'] }, w);
+    assert.deepEqual([again.status, again.headers.get('x-workspace-fresh')], [200, '0']);
     assert.equal((await lab.get('/api/chain', w)).json.chain.length, 2);
     assert.equal((await lab.send('POST', '/api/run', { prompt: 'hello there', providerStates: ['down', 'healthy'] }, w)).status, 200);
     // a known workspace's refused run still touches nothing

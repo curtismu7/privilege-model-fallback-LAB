@@ -15,7 +15,8 @@
       "budget",
       "privilege",
       "simulated",
-      "mock-only"
+      "mock",
+      "real"
     ]
   },
   "glossary": [
@@ -174,7 +175,7 @@
     {
       "id": "try-slow-primary-timeout",
       "label": "S09: A slow primary hits the timeout",
-      "description": "The call times out (504) after the timeout, then the second model answers. The lab clock shows the cost: the timeout plus the second model's latency.",
+      "description": "The call surfaces a provider-origin 408 after the timeout, then the second model answers. The lab clock shows the cost: the timeout plus the second model's latency.",
       "group": "try-it",
       "action": {
         "type": "route",
@@ -184,6 +185,34 @@
         "model-fallback"
       ],
       "story": "S09"
+    },
+    {
+      "id": "try-gateway-rate-limited",
+      "label": "S10: A gateway rate limit is not a provider failure",
+      "description": "The run stops with a named gateway/key rate-limit refusal. It never tries the fallback and never charges the fallback budget.",
+      "group": "try-it",
+      "action": {
+        "type": "route",
+        "href": "/#fallback/gateway-rate-limited"
+      },
+      "terms": [
+        "named-refusal"
+      ],
+      "story": "S10"
+    },
+    {
+      "id": "try-primary-connection-failure",
+      "label": "S11: The primary cannot be reached",
+      "description": "The fallback answers, only its own budget is charged, and the trace says plainly that the failed hop received no response.",
+      "group": "try-it",
+      "action": {
+        "type": "route",
+        "href": "/#fallback/primary-connection-failure"
+      },
+      "terms": [
+        "model-fallback"
+      ],
+      "story": "S11"
     },
     {
       "id": "concept-limits",
@@ -269,8 +298,20 @@
     {
       "id": "S09",
       "title": "A slow primary hits the timeout",
-      "say": "The call times out (504) after the timeout, then the second model answers. The lab clock shows the cost: the timeout plus the second model's latency.",
+      "say": "The call surfaces a provider-origin 408 after the timeout, then the second model answers. The lab clock shows the cost: the timeout plus the second model's latency.",
       "file": "server/src/data/stories/S09-slow-primary-timeout.json"
+    },
+    {
+      "id": "S10",
+      "title": "A gateway rate limit is not a provider failure",
+      "say": "The run stops with a named gateway/key rate-limit refusal. It never tries the fallback and never charges the fallback budget.",
+      "file": "server/src/data/stories/S10-gateway-rate-limited.json"
+    },
+    {
+      "id": "S11",
+      "title": "The primary cannot be reached",
+      "say": "The fallback answers, only its own budget is charged, and the trace says plainly that the failed hop received no response.",
+      "file": "server/src/data/stories/S11-primary-connection-failure.json"
     }
   ]
 }

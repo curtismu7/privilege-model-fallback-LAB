@@ -22,5 +22,8 @@ export const postScenario = (id) => call("POST", `/api/scenario/${encodeURICompo
 export const getObservability = () => call("GET", "/api/run-observability");
 export const getRunLog = () => call("GET", "/api/log");
 export const postReset = () => call("POST", "/api/reset", {});
+export const getReal = () => call("GET", "/api/real");
+export const postRealRun = (prompt) => call("POST", "/api/real/run", { prompt });
+export const resetBudgetPeriod = () => call("POST", "/api/budget-period/reset", {});
 // Rule 19: the server-side Mock/Real toggle: exactly { source }. A 409 (Real not available) comes back as data with the reason.
 export const setMode = (source) => call("POST", "/api/mode", { source });

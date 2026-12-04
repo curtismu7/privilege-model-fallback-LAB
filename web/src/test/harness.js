@@ -5,10 +5,11 @@ import { createHealth } from "../../../server/src/health.js";
 import { validateConfig } from "../../../server/src/customer.js";
 import { forgetWorkspace, workspaceId } from "../workspace.js";
 
-// Starts the lab and points the page's fetch at it (`env`, optional, is the server's environment, e.g. SHELF_URL). `overrides` maps a path (no query) to a function (init, url, pass) => Response, to force a 4xx/5xx.
-export async function startLab({ overrides = {}, customer = validateConfig({}), env } = {}) {
+// Starts the lab and points the page's fetch at it (`env`, optional, is the server's environment, e.g. SHELF_URL or Real-lane values). `overrides` maps a path (no query) to a function (init, url, pass) => Response, to force a 4xx/5xx.
+// Real tests pass their own loopback fake's explicit test override; ordinary tests still have no egress.
+export async function startLab({ overrides = {}, customer = validateConfig({}), env = {}, gatewayTestOverride, onStop } = {}) {
   const health = createHealth({ demoId: "test", demoName: "test", runChecks: () => [], allPassed: () => true, intervalMs: 3_600_000 });
-  const { server, url } = await startHttpServer({ port: 0, host: "127.0.0.1", app: createApp({ health, customer, log: () => {}, ...(env ? { env } : {}) }) });
+  const { server, url } = await startHttpServer({ port: 0, host: "127.0.0.1", app: createApp({ health, customer, log: () => {}, env, gatewayTestOverride }) });
   const base = url.replace(/\/$/, "");
   const nativeFetch = globalThis.fetch;
   const calls = [];
@@ -16,7 +17,12 @@ export async function startLab({ overrides = {}, customer = validateConfig({}), 
     const u = new URL(typeof input === "string" ? input : input.url, base);
     const body = init.body ? (() => { try { return JSON.parse(init.body); } catch { return init.body; } })() : undefined;
     calls.push({ method: init.method || "GET", path: u.pathname, search: u.search, body });
-    const go = () => nativeFetch(u, { ...init, headers: { origin: base, ...(init.headers || {}) } });
+    const go = () => {
+      // jsdom's synthetic Origin header is often "null", unlike a real same-origin page. The rest of the
+      // request, including X-Workspace and the response freshness header, still goes through the genuine API.
+      if (String(init.headers?.origin).startsWith("http://localhost")) delete init.headers.origin;
+      return nativeFetch(u, { ...init, headers: { origin: base, ...(init.headers || {}) } });
+    };
     if (overrides[u.pathname]) { const r = overrides[u.pathname](init, u, go); if (r) return Promise.resolve(r); }
     return go();
   };
@@ -25,7 +31,7 @@ export async function startLab({ overrides = {}, customer = validateConfig({}), 
     base, calls,
     ws: () => workspaceId(),
     json: (path) => nativeFetch(`${base}${path}`, { headers: { "x-workspace": workspaceId() } }).then((r) => r.json()),
-    stop: async () => { globalThis.fetch = nativeFetch; health.stop(); await new Promise((res) => server.close(res)); },
+    stop: async () => { globalThis.fetch = nativeFetch; health.stop(); await new Promise((res) => server.close(res)); await onStop?.(); },
   };
 }
 

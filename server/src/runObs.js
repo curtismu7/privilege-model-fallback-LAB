@@ -1,7 +1,7 @@
 // Rule 27: this lab's side of the shared run-observability panel. Pure functions around the vendored collector (runObservability.js, never
 // edited here): the events one run leaves behind, the one stdout line each decision writes, and the record builder.
 //
-// Mock only: every row is `simulated` and is an event this lab's own mock computed on this run (nothing is invented; a layer the mock never
+// Mock observability: every row is `simulated` and is an event this lab's own mock computed on this run (nothing is invented; a layer the mock never
 // touched says so). The lab reads no logs, so only the collector core is vendored (no readers file). Time = when the lab computed it: the
 // run's wall-clock start plus the lab clock's offsets (the attempts' latencies), so the rows and the stdout lines carry the same instants.
 import { createRunObservability, LAYERS } from './runObservability.js';
@@ -27,7 +27,7 @@ export function eventsFor(result, { needed, baseMs }) {
   push(0, { layer: 'agent', step: 'request', actor: 'app', outcome: 'info', message: 'The app called the gateway with its LLM key (key-1). The lab holds no credential for it.', detail: { key: 'key-1', chain: result.ledgers.map((l) => `${l.provider}/${l.model}`) } });
   for (const a of result.attempts) {
     const snap = result.ledgers[a.position];
-    const before = snap.remaining + (a.ok ? a.tokens : 0); // the ledger only moves when this model serves
+    const before = snap.remaining + (a.tokens ?? 0); // only a serving or partially streamed reply charges its model
     const budget = { position: a.position, limit: snap.limit, remainingBefore: before, neededTokens: needed };
     if (a.reason === 'out_of_budget') {
       push(offset, { layer: 'privilege', step: 'budget-check', actor: name(a), outcome: 'refused', message: `Budget check: ${name(a)} has ${before} of ${snap.limit} tokens left and the call needs about ${needed}, so it is skipped without a provider call.`, detail: budget });
@@ -35,11 +35,15 @@ export function eventsFor(result, { needed, baseMs }) {
     }
     push(offset, { layer: 'privilege', step: 'budget-check', actor: name(a), outcome: 'allowed', message: `Budget check: ${name(a)} has ${before} of ${snap.limit} tokens left, enough for the call (about ${needed}).`, detail: budget });
     offset += a.latencyMs;
-    push(offset, { layer: 'resource', step: 'provider-reply', actor: name(a), outcome: 'info', message: a.ok ? `${name(a)} replied HTTP ${a.status} after ${a.latencyMs} ms.` : `${name(a)} replied HTTP ${a.status} (${a.error}) after ${a.latencyMs} ms.`, detail: { position: a.position, status: a.status, latencyMs: a.latencyMs, error: a.error } });
+    if (a.reason === 'gateway_rate_limited') {
+      push(offset, { layer: 'privilege', step: 'gateway-rate-limit', actor: 'gateway', outcome: 'refused', message: `The gateway/key refused the call with HTTP 429 before a provider call. This never triggers fallback.`, detail: { position: a.position, status: 429, origin: 'gateway', latencyMs: 0 } });
+      continue;
+    }
+    push(offset, { layer: 'resource', step: 'provider-reply', actor: name(a), outcome: 'info', message: a.reason === 'connection_failure' ? `${name(a)} could not be reached; no HTTP response arrived after ${a.latencyMs} ms.` : a.reason === 'stream_failure' ? `${name(a)} produced partial output, then the stream failed after ${a.latencyMs} ms; no fallback was attempted.` : a.ok ? `${name(a)} replied HTTP ${a.status} after ${a.latencyMs} ms.` : `${name(a)} replied HTTP ${a.status} (${a.error}) after ${a.latencyMs} ms.`, detail: { position: a.position, status: a.status, latencyMs: a.latencyMs, error: a.error } });
     if (a.ok) push(offset, { layer: 'privilege', step: 'answer', actor: name(a), outcome: 'allowed', message: `Answered by ${name(a)}${a.position > 0 ? ' (a fallback)' : ''}; ${a.tokens} tokens charged to its own ledger.`, detail: { servedBy: name(a), position: a.position, tokensCharged: a.tokens } });
     else if (a.position < result.attempts.length - 1) push(offset, { layer: 'privilege', step: 'fallback', actor: name(a), outcome: 'info', message: `${name(a)} could not answer; the next model in the chain is tried.`, detail: { reason: a.reason } });
   }
-  if (!result.ok) push(offset, { layer: 'privilege', step: 'refusal', actor: 'gateway', outcome: 'refused', message: `No model could answer (${result.refusal.code}): ${result.refusal.message}`, detail: { code: result.refusal.code } });
+  if (!result.ok) push(offset, { layer: 'privilege', step: 'refusal', actor: 'gateway', outcome: result.refusal.code === 'stream_failure' ? 'info' : 'refused', message: `The run ended without a complete answer (${result.refusal.code}): ${result.refusal.message}`, detail: { code: result.refusal.code } });
   return ev;
 }
 
@@ -67,5 +71,5 @@ export async function buildRunRecord(run, { clock = Date.now } = {}) {
 // Where a run leaves logs and where they could stream (rule 27: the README says the same). The lab reads no log and claims no product logged anything.
 export const STREAMS = Object.freeze([
   { product: 'This lab (stdout)', lives: 'one line per decision on the lab\'s standard output (docker logs)', streams: 'a collector could ship it to a log index; this lab does not' },
-  { product: 'The Privilege gateway', lives: 'not read by this lab (no Real mode yet)', streams: 'the Privilege SIEM export; whether the product logs a fallback is UNVERIFIED' },
+  { product: 'The Privilege gateway', lives: 'Real shows response fields only; this lab reads no gateway logs', streams: 'the Privilege SIEM export; whether the product logs a fallback is UNVERIFIED' },
 ]);

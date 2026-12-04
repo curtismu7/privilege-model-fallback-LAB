@@ -9,7 +9,7 @@ export default function AboutDialog({ isOpen, onClose, info, version }) {
       {info && (
         <div className="about">
           <h2>{visible(info.lab)} {visible(version || "")}</h2>
-          <p>A Demo-tier lab. Mock only: mock model providers, an LLM key with a token ledger per model and a lab clock. Nothing leaves this machine.</p>
+          <p>A Demo-tier lab. Mock uses simulated model providers, an LLM key with a token ledger per model and a lab clock; Mock makes no outbound call. An optional, explicitly configured Real lane sends one bounded request to the gateway.</p>
           <p><strong>From the release notes:</strong></p>
           <ul>{(info.sourced || []).map((t) => <li key={t}>{visible(t)}</li>)}</ul>
           <p>Everything else is this lab's own model and UNVERIFIED. <a href="#limits" onClick={onClose} data-testid="about-limits-link">See the Limits page</a>.</p>

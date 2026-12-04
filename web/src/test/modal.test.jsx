@@ -47,7 +47,12 @@ describe("Real-or-mock modal", () => {
     expect(screen.getByTestId("mode-modal").textContent).toContain(MODE_LINES.real);
   });
 
-  it("both lines keep the honesty words: UNVERIFIED and the release-notes date", () => {
-    for (const m of ["mock", "real"]) { expect(MODE_LINES[m]).toMatch(/UNVERIFIED/); expect(MODE_LINES[m]).toMatch(/2026-11-21/); }
+  it("both lines keep UNVERIFIED; Mock keeps its release-note date and Real bounds its observed call", () => {
+    for (const m of ["mock", "real"]) expect(MODE_LINES[m]).toMatch(/UNVERIFIED/);
+    expect(MODE_LINES.mock).toMatch(/2026-11-21/);
+    expect(MODE_LINES.real).toMatch(/bounded, non-streaming request/);
+    expect(MODE_LINES.real).toMatch(/observed request\/response evidence/);
+    expect(MODE_LINES.real).toMatch(/never replaced with a Mock answer/);
+    expect(MODE_LINES.real).toMatch(/deterministic Mock controls/);
   });
 });

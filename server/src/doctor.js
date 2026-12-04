@@ -39,7 +39,7 @@ export function runChecks({ env = process.env } = {}) {
 
   const major = Number(process.versions.node.split('.')[0]);
   add('node', major >= 26 ? 'pass' : 'fail', `v${process.versions.node} (need >= 26)`);
-  add('mode', 'pass', 'Mock is the only source; Real is not built yet (the toggle answers 409 with a reason)');
+  add('mode', 'pass', 'Mock works offline; explicitly configured Real uses one bounded gateway lane, or answers 409 with a reason');
 
   try { add('bind', 'pass', `${assertBindAllowed(bindHost(env), env)}${env.PMF_BIND ? ' (PMF_BIND opt-in)' : ' (loopback)'}`); }
   catch (e) { add('bind', 'fail', e.message); }

@@ -33,7 +33,8 @@ describe("shell: mode modal, mode toggle, presenter, talk track, reset", () => {
     const info = await h.lab.json("/api/info");
     expect(real).toHaveAttribute("title", info.realReason);
     expect(text("real-reason")).toBe(info.realReason);
-    expect(info.realReason).toMatch(/not built yet/);
+    expect(info.realReason).toMatch(/PMF_LLM_GATEWAY_URL/);
+    expect(info.realReason).toMatch(/PMF_LLM_VIRTUAL_KEY/);
   });
 
   it("the server's 409 for Real is shown as the server worded it (a stale page that still asks)", async () => {
@@ -42,7 +43,8 @@ describe("shell: mode modal, mode toggle, presenter, talk track, reset", () => {
     const real = screen.getByTestId("mode-real");
     expect(real).not.toBeDisabled();
     await user.click(real);
-    await waitFor(() => expect(screen.getByTestId("mode-error-banner")).toHaveTextContent(/not built yet/));
+    const info = await h.lab.json("/api/info");
+    await waitFor(() => expect(screen.getByTestId("mode-error-banner")).toHaveTextContent(info.realReason));
     expect(text("mode")).toBe("Mock");
     const posts = h.lab.calls.filter((c) => c.path === "/api/mode" && c.method === "POST");
     expect(posts.map((c) => c.body)).toEqual([{ source: "real" }]);
@@ -64,7 +66,7 @@ describe("shell: mode modal, mode toggle, presenter, talk track, reset", () => {
     fireEvent.keyDown(window, { key: "p" });
     expect(screen.getByTestId("presenter")).toHaveAttribute("aria-pressed", "true");
     await nav(user, "Diagram");
-    expect(screen.getByTestId("presenter-say")).toHaveTextContent(/Everything is simulated/);
+    expect(screen.getByTestId("presenter-say")).toHaveTextContent(/deterministic scenarios are simulated/);
   });
 
   it("the talk track dialog opens with every section, filled for the vertical", async () => {

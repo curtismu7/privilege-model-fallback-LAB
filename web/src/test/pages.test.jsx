@@ -11,10 +11,10 @@ import { nav, screen, text, useLabHarness, waitFor, within } from "./util.jsx";
 const h = useLabHarness();
 
 describe("Stories and talk track", () => {
-  it("shows the nine stories filled for the vertical, each with its own talk-track words and a Show it link to its scenario", async () => {
+  it("shows the eleven stories filled for the vertical, each with its own talk-track words and a Show it link to its scenario", async () => {
     const user = await h.mount({ page: "stories" });
     await screen.findByTestId("story-grid");
-    expect(screen.getAllByTestId(/^story-S\d\d$/)).toHaveLength(9);
+    expect(screen.getAllByTestId(/^story-S\d\d$/)).toHaveLength(11);
     for (const s of STORIES) {
       expect(screen.getByTestId(`story-show-${s.id}`)).toHaveAttribute("href", `#fallback/${s.scenario}`);
       expect(text(`story-say-${s.id}`).length).toBeGreaterThan(60);
@@ -25,7 +25,7 @@ describe("Stories and talk track", () => {
     // another vertical changes the words, not the stories
     await user.selectOptions(screen.getByTestId("vertical-select"), "finance");
     await waitFor(() => expect(text("stories-for")).toContain(VERTICALS.finance.cast.castBrand));
-    expect(screen.getAllByTestId(/^story-S\d\d$/)).toHaveLength(9);
+    expect(screen.getAllByTestId(/^story-S\d\d$/)).toHaveLength(11);
     expect(document.body.textContent).not.toContain(VERTICALS.airlines.cast.castBrand);
   });
 
@@ -47,7 +47,8 @@ describe("Limits page: what the release notes say versus the lab's model", () =>
     expect(items("limits-model-list")).toEqual([...LAB_MODEL]);
     expect(items("limits-unverified-list")).toEqual([...UNVERIFIED]);
     expect(items("limits-open-list")).toEqual([...NOT_CLAIMED]);
-    expect(text("limits-real-reason")).toMatch(/not built yet/);
+    expect(text("limits-real-reason")).toMatch(/PMF_LLM_GATEWAY_URL/);
+    expect(text("limits-real-reason")).toMatch(/PMF_LLM_VIRTUAL_KEY/);
     expect(SOURCED).toHaveLength(3);
   });
 });
@@ -93,6 +94,6 @@ describe("Diagram page: drawn from diagram-studio data by name", () => {
     await user.click(screen.getByTestId("reset"));
     await waitFor(() => expect(screen.getByTestId("step-caption")).toHaveTextContent(/walks the 6 arrows/));
     expect(fireEvent).toBeTruthy();
-    expect(SCENARIOS.length).toBe(9);
+    expect(SCENARIOS.length).toBe(11);
   });
 });

@@ -1,7 +1,7 @@
 import { visible } from "../safeText";
 import { Chip } from "../components/Bits.jsx";
 
-// The key form: an ordered chain of 1 to MAX models (provider, model, budget) and the key's timeout, plus the state the next run gives each model's provider.
+// The key form: a primary plus at most one fallback (provider, model, budget) and the key's timeout, plus the state the next run gives each model's provider.
 // The client catches the obvious mistakes so the visitor sees them next to the field; the server checks again and has the last word (its message is shown).
 // The server's own model-id pattern (server/src/validate.js), so the form shows the error next to the field.
 export const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -40,7 +40,7 @@ export default function ChainEditor({ draft, setDraft, timeoutMs, setTimeoutMs, 
     <section className="card" data-testid="chain-editor" aria-label="The key's model chain">
       <p className="kicker">The key</p>
       <h2 className="card__title">Chain of models, first choice first</h2>
-      <p className="muted">The key names up to {limits.maxChain} models. A call tries them in order; each model has its own token budget. The key holds no credential in this lab.</p>
+      <p className="muted">The key names a primary and, optionally, one fallback. A call tries the primary first and the fallback only for a demonstrated trigger; each model has its own token budget. The Mock key holds no credential.</p>
       <ol className="chain" data-testid="chain-rows">
         {draft.map((e, i) => {
           const ledger = ledgers?.[i];
@@ -48,11 +48,11 @@ export default function ChainEditor({ draft, setDraft, timeoutMs, setTimeoutMs, 
             <li key={i} className="chain__row" data-testid={`chain-row-${i}`}>
               <p className="chain__pos"><span className="step-num">{i + 1}</span>{i === 0 ? "Primary" : `Fallback ${i}`}{ledger && saved && !dirty ? <span className="muted"> · {ledger.spent} of {ledger.limit} tokens spent</span> : null}</p>
               <div className="chain__fields">
-                <label>Provider
-                  <select value={e.provider} onChange={(ev) => edit(i, { provider: ev.target.value })} data-testid={`chain-provider-${i}`}>
-                    {providers.map((p) => <option key={p} value={p}>{p}</option>)}
-                  </select>
-                </label>
+                <label htmlFor={`chain-provider-${i}`}>Provider</label>
+                <select id={`chain-provider-${i}`} value={e.provider} onChange={(ev) => edit(i, ev.target.value === "bedrock-assumed-role-stub" ? { provider: ev.target.value, providerFamily: "bedrock", roleArn: "arn:aws:iam::000000000000:role/example-bedrock-demo" } : { provider: ev.target.value, providerFamily: undefined, roleArn: undefined })} data-testid={`chain-provider-${i}`} aria-describedby={e.provider === "bedrock-assumed-role-stub" ? `bedrock-reference-${i}` : undefined}>
+                  {providers.map((p) => <option key={p} value={p}>{p}</option>)}
+                </select>
+                {e.provider === "bedrock-assumed-role-stub" && <span className="muted" id={`bedrock-reference-${i}`} data-testid={`bedrock-reference-${i}`}>Bedrock by IAM-role reference only; no live Bedrock implementation or credentials.</span>}
                 <label>Model
                   <input type="text" value={e.model} maxLength={200} onChange={(ev) => edit(i, { model: ev.target.value })} data-testid={`chain-model-${i}`} aria-invalid={problems.rows[i].length > 0 || undefined} />
                 </label>

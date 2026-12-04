@@ -17,9 +17,9 @@ test('the committed content-pack.json is exactly what the builder makes (no drif
   assert.deepEqual(committed, buildPack());
 });
 
-test('every story has a try-it card that opens its scenario, and the pack carries the nine stories', () => {
+test('every story has a try-it card that opens its scenario, and the pack carries the eleven stories', () => {
   const pack = buildPack();
-  assert.equal(pack.stories.length, 9);
+  assert.equal(pack.stories.length, 11);
   assert.equal(STORIES.length, SCENARIOS.length);
   for (const s of pack.stories) {
     const card = pack.cards.find((c) => c.story === s.id);
@@ -44,5 +44,7 @@ test('the pack claims only what the release notes say, names no real company or 
   const t = JSON.stringify(buildPack());
   assert.match(t, /UNVERIFIED/);
   assert.ok(!/https?:\/\/(?!localhost)/.test(t), 'no outside link');
-  assert.doesNotMatch(t, /rate.?limit/i);
+  const rateStory = buildPack().stories.find((s) => s.id === 'S10');
+  assert.match(rateStory.say, /gateway|rate limit/i);
+  assert.match(rateStory.say, /never tries the fallback/i);
 });

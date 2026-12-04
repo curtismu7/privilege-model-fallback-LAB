@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createClock } from '../src/model-gateway-sim/labClock.js';
-import { createKey, runFallback, estimateTokens, LATENCY_MS } from '../src/fallback.js';
-import { LIMITS, validateTimeout } from '../src/validate.js';
+import { createKey, resetBudgetPeriod, runFallback, estimateTokens, LATENCY_MS } from '../src/fallback.js';
+import { CASCADE_STATUSES, LIMITS, STOP_STATUSES, validateChain, validateTimeout } from '../src/validate.js';
 import { DEFAULT_CHAIN, DEFAULT_PROMPT } from '../src/scenarios.js';
 
 const make = (chain = DEFAULT_CHAIN, timeoutMs = 3000) => { const clock = createClock(0); return { clock, key: createKey({ chain: chain.map((e) => ({ ...e })), timeoutMs }, clock) }; };
@@ -19,7 +19,7 @@ test('healthy primary serves and the fallback is never attempted', () => {
   assert.match(r.answer, /^\[model-a-large\] answer to: /);
 });
 
-for (const [state, status, reason] of [['down', 503, 'provider_down'], ['overloaded', 429, 'provider_overloaded'], ['timeout', 504, 'provider_timeout']]) {
+for (const [state, status, reason] of [['down', 503, 'provider_down'], ['overloaded', 429, 'provider_overloaded'], ['timeout', 408, 'provider_timeout']]) {
   test(`primary ${state}: the fallback serves, both attempts are traced with latency`, () => {
     const m = make();
     const r = run(m, [state, 'healthy']);
@@ -150,10 +150,10 @@ test('a budget that covers exactly one call: the second is refused and the lefto
   assert.equal(runFallback(m.key, DEFAULT_PROMPT, m.clock).refusal.code, 'no_fallback_configured');
 });
 
-test('slow primary: over the timeout it times out (504) and falls back; under the timeout it serves slowly', () => {
+test('slow primary: the release-contract timeout is 408 and falls back; under the timeout it serves slowly', () => {
   const m = make(DEFAULT_CHAIN, 3000);
   const r = run(m, ['slow', 'healthy']);
-  assert.deepEqual([r.attempts[0].reason, r.attempts[0].status, r.attempts[0].latencyMs], ['provider_timeout', 504, 3000]);
+  assert.deepEqual([r.attempts[0].reason, r.attempts[0].status, r.attempts[0].latencyMs], ['provider_timeout', 408, 3000]);
   assert.equal(r.servedBy.position, 1);
   const m2 = make(DEFAULT_CHAIN, 5000);
   const r2 = run(m2, ['slow', 'healthy']);
@@ -187,6 +187,99 @@ test('unknown provider state is refused', () => {
   const m = make();
   assert.throws(() => run(m, ['broken', 'healthy']), (e) => e.code === 'unknown_provider_state');
   assert.throws(() => run(m, ['healthy', 'healthy', 'healthy']), (e) => e.code === 'bad_provider_states');
+});
+
+test('release matrix: every provider-origin cascade status tries the fallback and carries its exact header', () => {
+  // Pin the contract independently of CASCADE_STATUSES: a missing status must not also disappear from this test's input.
+  assert.deepEqual(CASCADE_STATUSES, [404, 408, 429, 500, 503, 529]);
+  for (const status of [404, 408, 429, 500, 503, 529]) {
+    const r = run(make(), [`status-${status}`, 'healthy']);
+    assert.equal(r.ok, true, String(status));
+    assert.equal(r.attempts.length, 2);
+    assert.equal(r.attempts[0].status, status);
+    assert.deepEqual(r.ledgers.map((l) => l.spent), [0, 128]);
+    assert.deepEqual(r.headers, { 'x-llmgw-model-fallback': 'model-a-large -> model-a-small' });
+    assert.equal(r.usage.servedBy, 'provider-a/model-a-small');
+    assert.equal(r.usage.perModel[1].spent, 128);
+  }
+});
+
+test('release matrix: provider refusal statuses never cascade and no fallback header is invented', () => {
+  for (const status of STOP_STATUSES) {
+    const r = run(make(), [`status-${status}`, 'healthy']);
+    assert.equal(r.ok, false, String(status));
+    assert.equal(r.refusal.code, 'provider_rejected');
+    assert.deepEqual(r.attempts.map((a) => a.reason), [`stop_${status}`]);
+    assert.deepEqual(r.headers, {});
+    assert.deepEqual(r.ledgers.map((l) => l.spent), [0, 0]);
+  }
+});
+
+test('a late stream failure is not a served response or a fallback, on either chain position', () => {
+  for (const states of [['stream-failure', 'healthy'], ['down', 'stream-failure']]) {
+    const r = run(make(), states);
+    assert.equal(r.ok, false);
+    assert.equal(r.servedBy, null);
+    assert.equal(r.totals.fallbackUsed, false);
+    assert.equal(r.usage.servedBy, null);
+    assert.equal(r.refusal.code, 'stream_failure');
+    assert.deepEqual(r.headers, {});
+    assert.equal(r.answer.partial, true);
+    assert.match(r.answer.text, states[0] === 'stream-failure' ? /^\[model-a-large\]/ : /^\[model-a-small\]/);
+    assert.equal(r.attempts.length, states.lastIndexOf('stream-failure') + 1);
+    assert.equal(r.ledgers[states.lastIndexOf('stream-failure')].spent, 128, 'the lab explicitly charges the model that produced partial output');
+  }
+});
+
+test('release matrix: connection failure cascades; gateway/key 429 and late stream failure never do', () => {
+  const connection = run(make(), ['connection-failure', 'healthy']);
+  assert.equal(connection.ok, true);
+  assert.deepEqual(connection.attempts.map((a) => a.reason), ['connection_failure', 'served']);
+  for (const control of ['gateway-rate-limited', 'stream-failure']) {
+    const r = run(make(), [control, 'healthy']);
+    assert.equal(r.ok, false);
+    assert.equal(r.attempts.length, 1);
+    assert.equal(r.refusal.code, control === 'gateway-rate-limited' ? 'gateway_rate_limited' : 'stream_failure');
+    assert.deepEqual(r.headers, {});
+  }
+});
+
+test('the key-level gateway limit wins over an exhausted primary budget and is never a fallback-position control', () => {
+  const m = make();
+  spend(m, 0, 900);
+  const r = run(m, ['gateway-rate-limited', 'healthy']);
+  assert.equal(r.ok, false);
+  assert.equal(r.refusal.code, 'gateway_rate_limited');
+  assert.deepEqual(r.attempts.map((a) => a.reason), ['gateway_rate_limited']);
+  assert.deepEqual(r.ledgers.map((l) => l.spent), [900, 0], 'neither an additional charge nor a fallback answer');
+  assert.throws(() => run(make(), ['down', 'gateway-rate-limited']), (e) => e.code === 'bad_provider_states');
+});
+
+test('configuration accepts exactly primary plus one fallback, never a third model', () => {
+  assert.equal(LIMITS.maxChain, 2);
+  assert.throws(() => validateChain([...DEFAULT_CHAIN, { provider: 'provider-b', model: 'third', budgetTokens: 100 }]), (e) => e.code === 'chain_too_long');
+  const bedrock = validateChain([{ provider: 'provider-a', model: 'main', budgetTokens: 1000 }, { provider: 'bedrock-assumed-role-stub', model: 'reference', budgetTokens: 500 }]);
+  assert.equal(bedrock[1].providerFamily, 'bedrock');
+  assert.match(bedrock[1].roleArn, /^arn:aws:iam::000000000000:role\//);
+  assert.throws(() => validateChain([{ ...DEFAULT_CHAIN[0], roleArn: bedrock[1].roleArn }]), (e) => e.code === 'unknown_field');
+});
+
+test('resetting the budget period restores primary eligibility and separate ledgers', () => {
+  const m = make();
+  m.clock.advance(1234);
+  spend(m, 0, 900);
+  assert.equal(run(m).servedBy.position, 1);
+  const snapshots = resetBudgetPeriod(m.key);
+  assert.deepEqual(snapshots.map((l) => l.spent), [0, 0]);
+  assert.equal(m.key.periodStartedAt, 1634);
+  assert.equal(run(m).servedBy.position, 0);
+});
+
+test('a primary fallback header appears only on a fallback response, never on a primary error', () => {
+  const primary = run(make());
+  assert.deepEqual(primary.headers, {});
+  const failed = run(make(), ['down', 'down']);
+  assert.deepEqual(failed.headers, {});
 });
 
 test('the shortest accepted timeout is longer than a healthy call, so every accepted timeout can fire and none is accepted for nothing', () => {

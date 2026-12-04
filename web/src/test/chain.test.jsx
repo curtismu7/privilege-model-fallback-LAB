@@ -5,7 +5,7 @@ import { screen, text, useLabHarness, userEvent, waitFor } from "./util.jsx";
 import { fireEvent } from "@testing-library/react";
 
 const h = useLabHarness();
-const LIMITS = { maxChain: 5, maxBudgetTokens: 1000000, minTimeoutMs: 500, maxTimeoutMs: 60000 };
+const LIMITS = { maxChain: 2, maxBudgetTokens: 1000000, minTimeoutMs: 500, maxTimeoutMs: 60000 };
 const LONG = `long-model-name-${"x".repeat(40)}`; // 56 characters; with "-4" 58, inside the 64-character limit
 
 describe("the key form: validation", () => {
@@ -19,38 +19,51 @@ describe("the key form: validation", () => {
     expect(dup.rows[0].join()).toMatch(/twice/); expect(dup.rows[1].join()).toMatch(/twice/);
     expect(chainProblems([row("a"), row("a", 1, "provider-b")], 3000, LIMITS).any).toBe(false);
     expect(chainProblems([], 3000, LIMITS).top.join()).toMatch(/at least one/);
-    expect(chainProblems(Array.from({ length: 6 }, (_, i) => row(`m${i}`)), 3000, LIMITS).top.join()).toMatch(/at most 5/);
+    expect(chainProblems(Array.from({ length: 3 }, (_, i) => row(`m${i}`)), 3000, LIMITS).top.join()).toMatch(/at most 2/);
     expect(chainProblems([row("a")], 499, LIMITS).top.join()).toMatch(/Timeout/);
     expect(chainProblems([row("a")], 500, LIMITS).any).toBe(false);
   });
 
-  it("the chain grows to five models and stops there; Remove keeps at least one", async () => {
+  it("the default primary and one fallback reach the cap; Remove keeps at least one", async () => {
     const user = await h.mount();
     await screen.findByTestId("chain-editor");
-    for (let i = 0; i < 3; i++) await user.click(screen.getByTestId("chain-add"));
-    expect(screen.getAllByTestId(/^chain-row-\d$/)).toHaveLength(5);
+    expect(screen.getAllByTestId(/^chain-row-\d$/)).toHaveLength(2);
     expect(screen.getByTestId("chain-add")).toBeDisabled();
-    expect(screen.getByTestId("chain-add")).toHaveTextContent(/limit 5/);
-    while (screen.queryByTestId("chain-remove-1")) await user.click(screen.getByTestId("chain-remove-1"));
+    expect(screen.getByTestId("chain-add")).toHaveTextContent(/limit 2/);
+    await user.click(screen.getByTestId("chain-remove-1"));
     expect(screen.getAllByTestId(/^chain-row-\d$/)).toHaveLength(1);
     expect(screen.getByTestId("chain-remove-0")).toBeDisabled();
+    await user.click(screen.getByTestId("chain-add"));
+    expect(screen.getAllByTestId(/^chain-row-\d$/)).toHaveLength(2);
+    expect(screen.getByTestId("chain-add")).toBeDisabled();
   });
 
-  it("five long model names are saved, the key keeps them and a run names the serving model in full", async () => {
+  it("two long model names are saved, the key keeps them and a run names the serving model in full", async () => {
     const user = await h.mount();
     await screen.findByTestId("chain-editor");
-    for (let i = 0; i < 3; i++) await user.click(screen.getByTestId("chain-add"));
-    for (let i = 0; i < 5; i++) fireEvent.change(screen.getByTestId(`chain-model-${i}`), { target: { value: `${LONG}-${i}` } });
+    for (let i = 0; i < 2; i++) fireEvent.change(screen.getByTestId(`chain-model-${i}`), { target: { value: `${LONG}-${i}` } });
     await user.click(screen.getByTestId("chain-save"));
     await waitFor(() => expect(screen.getByTestId("chain-saved")).toBeInTheDocument());
-    expect(screen.getByTestId("chain-model-4")).toHaveValue(`${LONG}-4`);
+    expect(screen.getByTestId("chain-model-1")).toHaveValue(`${LONG}-1`);
     await user.selectOptions(screen.getByTestId("chain-state-0"), "down");
-    await user.selectOptions(screen.getByTestId("chain-state-1"), "overloaded");
     await user.click(screen.getByTestId("run"));
     await screen.findByTestId("verdict");
-    expect(text("served-by")).toBe(`provider-a/${LONG}-2`);
-    expect(screen.getAllByTestId(/^attempt-\d+$/)).toHaveLength(3);
-    expect(screen.getAllByTestId(/^meter-\d$/)).toHaveLength(5);
+    expect(text("served-by")).toBe(`provider-a/${LONG}-1`);
+    expect(screen.getAllByTestId(/^attempt-\d+$/)).toHaveLength(2);
+    expect(screen.getAllByTestId(/^meter-\d$/)).toHaveLength(2);
+  });
+
+  it("a served Bedrock reference is labelled as a simulation, never as live Bedrock evidence", async () => {
+    const user = await h.mount();
+    await screen.findByTestId("chain-editor");
+    await user.selectOptions(screen.getByTestId("chain-provider-1"), "bedrock-assumed-role-stub");
+    await user.click(screen.getByTestId("chain-save"));
+    await waitFor(() => expect(screen.getByTestId("chain-saved")).toBeInTheDocument());
+    await user.selectOptions(screen.getByTestId("chain-state-0"), "down");
+    await user.click(screen.getByTestId("run"));
+    await screen.findByTestId("verdict");
+    expect(text("served-by")).toBe("bedrock-assumed-role-stub/model-a-small");
+    expect(screen.getByTestId("bedrock-reference-result")).toHaveTextContent("Simulated reference only: the lab's generic Mock provider answered; no Bedrock request was made and no live Bedrock behavior is verified.");
   });
 
   it("a client-side error blocks Save and is shown next to the field", async () => {
