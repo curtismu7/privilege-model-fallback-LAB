@@ -5,7 +5,7 @@ import { createHealth } from "../../../server/src/health.js";
 import { validateConfig } from "../../../server/src/customer.js";
 import { forgetWorkspace, workspaceId } from "../workspace.js";
 
-// Starts the lab and points the page's fetch at it. `overrides` maps a path (no query) to a function (init, url, pass) => Response, to force a 4xx/5xx.
+// Starts the lab and points the page's fetch at it (`env`, optional, is the server's environment, e.g. SHELF_URL or Real-lane values). `overrides` maps a path (no query) to a function (init, url, pass) => Response, to force a 4xx/5xx.
 // Real tests pass their own loopback fake's explicit test override; ordinary tests still have no egress.
 export async function startLab({ overrides = {}, customer = validateConfig({}), env = {}, gatewayTestOverride, onStop } = {}) {
   const health = createHealth({ demoId: "test", demoName: "test", runChecks: () => [], allPassed: () => true, intervalMs: 3_600_000 });

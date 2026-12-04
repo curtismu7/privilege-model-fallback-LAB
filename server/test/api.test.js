@@ -20,6 +20,13 @@ test('GET /api/health is demo-health/1', async () => {
   } finally { await lab.close(); }
 });
 
+test('GET /api/shelf answers the Demo Shelf URL from SHELF_URL (trailing slash trimmed), and null when unset', async () => {
+  const set = await startLab({ env: { SHELF_URL: 'https://shelf.example:8443/demo-shelf/' } });
+  try { assert.deepEqual((await set.get('/api/shelf')).json, { shelfUrl: 'https://shelf.example:8443/demo-shelf' }); } finally { await set.close(); }
+  const unset = await startLab({ env: {} });
+  try { assert.deepEqual((await unset.get('/api/shelf')).json, { shelfUrl: null }); } finally { await unset.close(); }
+});
+
 test('GET /api/info: Mock, Real not available with a plain reason, banner present', async () => {
   const lab = await startLab();
   try {

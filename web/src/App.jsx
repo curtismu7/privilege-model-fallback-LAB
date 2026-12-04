@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import TopMenu, { applyFontSize } from "./top-menu/TopMenu.jsx";
 import TalkTrackDialog from "./talk-track/TalkTrackDialog.jsx";
 import ModeToggle from "./components/ModeToggle.jsx";
+import ShelfLink from "./components/ShelfLink.jsx";
 import PresenterSay from "./components/PresenterSay.jsx";
 import useLab from "./hooks/useLab";
 import FallbackPage from "./pages/FallbackPage.jsx";
@@ -112,7 +113,9 @@ export default function App() {
           onVersion={() => setAboutOpen((v) => !v)}
           onReset={reset}
           extra={<ModeToggle source={source || "mock"} info={info} onSwitch={lab.switchMode} busy={lab.busy} />}
-        />
+        >
+          <ShelfLink />
+        </TopMenu>
       </header>
       <main className="page">
         {forgotten && (
