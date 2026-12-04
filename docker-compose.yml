@@ -16,6 +16,8 @@ services:
       PORT: "7836"
       PMF_BIND: 0.0.0.0
       LAB_ALLOWED_HOSTS: ${LAB_ALLOWED_HOSTS:-local.ping-devops.com,privilege-model-fallback-lab.local.ping-devops.com}
+      # The header's Shelf link (GET /api/shelf). A container cannot read ~/Development/.env.
+      SHELF_URL: ${SHELF_URL:-https://local.ping-devops.com:8443/demo-shelf}
       CUSTOMER_CONFIG: ${CUSTOMER_CONFIG:-}
     # volumes:
     #   - ./customer.config.json:/config/customer.config.json:ro

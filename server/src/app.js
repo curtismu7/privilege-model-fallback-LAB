@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hostCheck, sameOriginWrites } from './safety.js';
 import { createHealth } from './health.js';
+import { mountShelfRoute } from './shelfLink.js';
 import { runChecks, allPassed } from './doctor.js';
 import { createClock } from './model-gateway-sim/labClock.js';
 import { PROVIDER_STATES } from './model-gateway-sim/providerStub.js';
@@ -83,6 +84,8 @@ export function createApp({
 
   const api = express.Router();
   api.use('/health', health.router);
+  // GET /api/shelf: the Demo Shelf URL for the header's Shelf link (shared/shelf-link-server; SHELF_URL, null when unset).
+  mountShelfRoute(api, { env });
   // Wrong method on a known path: 405 with Allow.
   api.use((req, res, next) => {
     for (const [re, methods] of ROUTE_TABLE) {
