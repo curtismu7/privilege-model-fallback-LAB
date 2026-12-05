@@ -1,4 +1,4 @@
-// The lab's one outbound path: an explicitly configured, read-only OpenAI-compatible LLM gateway lane.
+// The lab's one outbound path: an explicitly configured, read-only OpenAI-compatible lane to the AI Gateway in PingOne Privilege.
 // Based on the sibling semantic-cache lab's local implementation, adapted here without a cross-repo import.
 // The virtual key stays in this closure and is scrubbed from every returned or logged value. Real never invokes the mock engine.
 import dns from 'node:dns';
@@ -45,7 +45,7 @@ export function readRealSettings(env = {}, opts = {}) {
   const model = MODEL.test(String(env.PMF_LLM_MODEL ?? '').trim()) ? String(env.PMF_LLM_MODEL).trim() : DEFAULT_MODEL;
   const how = 'Put both in this lab\'s own .env beside docker-compose.yml and recreate the container. Mock keeps working.';
   const off = (reason) => ({ available: false, reason, host: null, origin: null, base: null, model, secret: null });
-  if (!rawUrl || !key) return off(`Real needs ${URL_NAME} (the gateway's https origin) and ${KEY_NAME} (an llm-scoped virtual key). ${how}`);
+  if (!rawUrl || !key) return off(`Real needs ${URL_NAME} (the AI Gateway's https origin) and ${KEY_NAME} (an llm-scoped virtual key). ${how}`);
   if (!/^[\x21-\x7e]+$/.test(key)) return off(`${KEY_NAME} contains a space, line break or character that cannot go in a header.`);
   const url = parseGatewayUrl(rawUrl, opts);
   return url.ok ? { available: true, reason: null, ...url, model, secret: key } : off(`${url.reason} Real stays off until it is fixed.`);
@@ -60,10 +60,10 @@ export function makeLookup(lookup = (...a) => dns.lookup(...a)) {
 }
 export function decideGatewayCall(input, { mode, origin = null, loopbackTest = false } = {}) {
   let url; try { url = new URL(String(input)); } catch { return { allow: false, code: 'bad_url', reason: 'Not a valid URL.' }; }
-  if (mode !== 'real') return { allow: false, code: 'blocked_mock', reason: 'Mock makes no outbound gateway call.' };
+  if (mode !== 'real') return { allow: false, code: 'blocked_mock', reason: 'Mock makes no outbound AI Gateway call.' };
   if (!origin) return { allow: false, code: 'real_not_configured', reason: 'Real is not configured.' };
-  if (url.protocol !== 'https:' && !(loopbackTest && url.protocol === 'http:')) return { allow: false, code: 'blocked_scheme', reason: 'The gateway call allows https only.' };
-  if (url.username || url.password || url.origin !== origin) return { allow: false, code: 'blocked_origin', reason: 'Only the configured gateway origin may be reached.' };
+  if (url.protocol !== 'https:' && !(loopbackTest && url.protocol === 'http:')) return { allow: false, code: 'blocked_scheme', reason: 'The AI Gateway call allows https only.' };
+  if (url.username || url.password || url.origin !== origin) return { allow: false, code: 'blocked_origin', reason: 'Only the configured AI Gateway origin may be reached.' };
   return { allow: true };
 }
 export function gatewaySelfTest() {
@@ -156,7 +156,7 @@ export function createRealGateway({ env = {}, now = Date.now, log = () => {}, te
         if (!verdict.allow) return { result: { ...base, sent: false, error: { code: verdict.code, message: verdict.reason } } };
         let r;
         try { r = await send(target, body); } catch (e) {
-          const error = e.code === 'PMF_TIMEOUT' ? { code: 'timeout', message: 'The gateway did not answer before the deadline.' } : e.code === 'PMF_PRIVATE_ADDRESS' ? { code: 'private_address', message: 'The gateway resolves to a private or loopback address; the connection was refused.' } : { code: 'unreachable', message: `The gateway could not be reached (${scrub(e.code, 40)}).` };
+          const error = e.code === 'PMF_TIMEOUT' ? { code: 'timeout', message: 'The AI Gateway did not answer before the deadline.' } : e.code === 'PMF_PRIVATE_ADDRESS' ? { code: 'private_address', message: 'The AI Gateway resolves to a private or loopback address; the connection was refused.' } : { code: 'unreachable', message: `The AI Gateway could not be reached (${scrub(e.code, 40)}).` };
           return { result: { ...base, latencyMs: Math.max(0, now() - startedAt), error } };
         }
         const headers = Object.entries(r.headers).filter(([k]) => headerAllowed(k)).slice(0, 12).map(([name, v]) => ({ name: scrub(name, 80), value: scrub(Array.isArray(v) ? v.join(', ') : v, REAL_LIMITS.headerValueChars) }));
@@ -167,16 +167,16 @@ export function createRealGateway({ env = {}, now = Date.now, log = () => {}, te
         let json = null; try { json = JSON.parse(r.text); } catch { /* named below */ }
         const apiMessage = json && typeof json === 'object' ? (json.error?.message ?? json.message) : r.text;
         const said = scrub(typeof apiMessage === 'string' ? apiMessage : '', REAL_LIMITS.errorChars);
-        if (r.tooLarge) return { result: { ...seen, error: { code: 'response_too_large', message: 'The gateway response exceeded the size cap and was not parsed.' } } };
-        if (r.status >= 300 && r.status < 400) return { result: { ...seen, error: { code: 'redirect_not_followed', message: `The gateway answered HTTP ${r.status}; redirects are not followed.` } } };
-        if (r.status === 401 || r.status === 403) return { result: { ...seen, error: { code: 'key_rejected', message: `The gateway rejected the key (HTTP ${r.status}). ${said}` } } };
-        if (r.status === 429) return { result: { ...seen, observation: 'rate_limited_observed', error: { code: 'rate_limited_observed', message: `The gateway answered HTTP 429: rate_limited_observed. This observed response does not establish fallback behavior or which control produced it. ${said}` } } };
-        if (r.status < 200 || r.status >= 300) return { result: { ...seen, error: { code: 'gateway_error', message: `The gateway answered HTTP ${r.status}. ${said}` } } };
-        if (!json) return { result: { ...seen, error: { code: 'bad_response', message: 'The gateway response was not JSON.' } } };
-        if (json.error !== null && json.error !== undefined) return { result: { ...seen, error: { code: 'gateway_error', message: `The gateway returned an error in its HTTP ${r.status} response. ${said}` } } };
+        if (r.tooLarge) return { result: { ...seen, error: { code: 'response_too_large', message: 'The AI Gateway response exceeded the size cap and was not parsed.' } } };
+        if (r.status >= 300 && r.status < 400) return { result: { ...seen, error: { code: 'redirect_not_followed', message: `The AI Gateway answered HTTP ${r.status}; redirects are not followed.` } } };
+        if (r.status === 401 || r.status === 403) return { result: { ...seen, error: { code: 'key_rejected', message: `The AI Gateway rejected the key (HTTP ${r.status}). ${said}` } } };
+        if (r.status === 429) return { result: { ...seen, observation: 'rate_limited_observed', error: { code: 'rate_limited_observed', message: `The AI Gateway answered HTTP 429: rate_limited_observed. This observed response does not establish fallback behavior or which control produced it. ${said}` } } };
+        if (r.status < 200 || r.status >= 300) return { result: { ...seen, error: { code: 'gateway_error', message: `The AI Gateway answered HTTP ${r.status}. ${said}` } } };
+        if (!json) return { result: { ...seen, error: { code: 'bad_response', message: 'The AI Gateway response was not JSON.' } } };
+        if (json.error !== null && json.error !== undefined) return { result: { ...seen, error: { code: 'gateway_error', message: `The AI Gateway returned an error in its HTTP ${r.status} response. ${said}` } } };
         const choice = Array.isArray(json.choices) ? json.choices[0] : null;
         const text = choice?.message?.content;
-        if (typeof text !== 'string') return { result: { ...seen, error: { code: 'bad_response', message: 'The gateway JSON had no assistant text in choices[0].message.content.' } } };
+        if (typeof text !== 'string') return { result: { ...seen, error: { code: 'bad_response', message: 'The AI Gateway JSON had no assistant text in choices[0].message.content.' } } };
         const full = scrub(text, Number.MAX_SAFE_INTEGER);
         return { result: { ...seen, text: full.slice(0, REAL_LIMITS.textChars), response: { text: full.slice(0, REAL_LIMITS.textChars), truncated: full.length > REAL_LIMITS.textChars }, usage: numericUsage(json.usage), model: typeof json.model === 'string' ? scrub(json.model, 120) : null, servingModel: seen.servingModel ?? (typeof json.model === 'string' ? scrub(json.model, 120) : null), finishReason: typeof choice.finish_reason === 'string' ? scrub(choice.finish_reason, 50) : null } };
       } finally { processBusy = false; }

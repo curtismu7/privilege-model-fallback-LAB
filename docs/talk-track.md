@@ -12,11 +12,11 @@ The story is told for {{castBrand}}, an invented example. The verticals change t
 
 ## What is simulated, and what is not
 
-The deterministic scenarios are simulated: the mock LLM key, the model providers, the token ledger per model and the lab clock. Without gateway settings the guard refuses every outbound call. With both settings the optional Real lane sends one bounded request to that gateway and shows only observed response fields; a failed Real request never becomes a Mock answer.
+The deterministic scenarios are simulated: the mock LLM key, the model providers, the token ledger per model and the lab clock. Without AI Gateway settings the guard refuses every outbound call. With both settings the optional Real lane sends one bounded request to that AI Gateway and shows only observed response fields; a failed Real request never becomes a Mock answer.
 
 Say plainly that the lab does not know what overloaded means in the product, whether a retry comes before the fallback, what happens when a model fails mid-stream, whether the guard runs again on the fallback's answer, or what the refusal says. The Limits page lists each of these. Do not present any of them as a Ping statement.
 
-For this release-contract demo, a gateway's own rate-limit refusal never triggers the lab's fallback. That is the demonstrated policy, not a claim about unseen gateway logs.
+For this release-contract demo, the AI Gateway's own rate-limit refusal never triggers the lab's fallback. That is the demonstrated policy, not a claim about unseen AI Gateway logs.
 
 ## S01: The primary answers, nothing falls back
 
@@ -50,9 +50,9 @@ Both providers fail, so the refusal is all_providers_failed and names each model
 
 A key with a single model, and that model is down. The refusal is no_fallback_configured and says so. This is the cue to add a second model to {{castKey}}.
 
-## S10: Gateway 429: no fallback permission
+## S10: AI Gateway 429: no fallback permission
 
-Contrast this refusal with the provider-origin 429. Here the gateway or key rate limit stops the run immediately. The fallback is not called, no fallback header is invented and Real mode never replaces this error with a mock answer.
+Contrast this refusal with the provider-origin 429. Here the AI Gateway or key rate limit stops the run immediately. The fallback is not called, no fallback header is invented and Real mode never replaces this error with a mock answer.
 
 ## S11: A connection failure before any reply
 

@@ -44,7 +44,7 @@ test('the summary line of a served run is never "refused at": failures that fell
 
 test('an untried fallback states the actual stop cause, never that a model answered', () => {
   for (const [id, code, reason] of [
-    ['gateway-rate-limited', 'gateway_rate_limited', 'the gateway/key 429 stopped the request before any fallback permission'],
+    ['gateway-rate-limited', 'gateway_rate_limited', 'the AI Gateway/key 429 stopped the request before any fallback permission'],
   ]) {
     const scenario = SCENARIOS.find((s) => s.id === id);
     assert.equal(scenario.expect.refusalCode, code);

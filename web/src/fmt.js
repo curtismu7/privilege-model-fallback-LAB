@@ -12,7 +12,7 @@ export const REASON = {
   provider_500: "failed: provider error (500)",
   provider_503: "failed: provider down (503)",
   provider_529: "failed: overloaded (529)",
-  gateway_rate_limited: "refused: rate limited by the gateway/key; no fallback",
+  gateway_rate_limited: "refused: rate limited by the AI Gateway/key; no fallback",
   connection_failure: "failed: connection failed before a reply",
   stream_failure: "failed: stream failed after output began; no fallback",
   stop_400: "refused: provider rejected the request (400); no fallback",

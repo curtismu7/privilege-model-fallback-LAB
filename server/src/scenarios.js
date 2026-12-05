@@ -65,8 +65,8 @@ export const SCENARIOS = Object.freeze([
   },
   {
     id: 'gateway-rate-limited',
-    title: 'Gateway/key 429 does not cascade',
-    summary: 'A gateway/key rate-limit refusal is distinct from a provider-origin 429: the fallback is never tried.',
+    title: 'AI Gateway/key 429 does not cascade',
+    summary: 'An AI Gateway/key rate-limit refusal is distinct from a provider-origin 429: the fallback is never tried.',
     chain: TWO, timeoutMs: 3000, providerStates: ['gateway-rate-limited', 'healthy'], preSpend: [], prompt: DEFAULT_PROMPT,
     expect: { ok: false, servedPosition: null, reasons: ['gateway_rate_limited'], refusalCode: 'gateway_rate_limited', spent: [0, 0], elapsedMs: 0 },
   },

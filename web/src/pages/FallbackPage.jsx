@@ -82,9 +82,9 @@ export default function FallbackPage({ lab }) {
   return (
     <div className="stack">
       <section className="card" data-testid="scenarios" aria-label="Scenarios">
-        <p className="kicker">Scenarios</p>
+        <p className="kicker">Scenarios (Mock engine)</p>
         <h2 className="card__title">Eleven scripted runs, each with a hand-written expected result</h2>
-        <div className="seg" role="group" aria-label="Scenarios">
+        <div className="controls" role="group" aria-label="Scenarios">
           {scenarios.map((s) => <button key={s.id} type="button" aria-pressed={active === s.id} disabled={lab.busy} onClick={() => runScenario(s.id)} data-testid={`scenario-${s.id}`}>{s.title}</button>)}
         </div>
         {activeScenario ? (
@@ -110,13 +110,14 @@ export default function FallbackPage({ lab }) {
             <label>Prompt (up to {limits.maxPromptChars} characters)
               <textarea rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} data-testid="prompt" maxLength={limits.maxPromptChars + 1000} />
             </label>
-            <div className="seg">
-              <button type="button" className="primary" onClick={run} disabled={lab.busy || dirty || chainProblems(draft, timeoutMs, limits).any} data-testid="run">Run on this key</button>
+            <div className="controls">
+              <button type="button" className={lab.source === "mock" ? "primary" : ""} onClick={run} disabled={lab.busy || dirty || chainProblems(draft, timeoutMs, limits).any} data-testid="run">Run on this key</button>
               {dirty && <span className="muted" data-testid="run-hint">Save the key first: a run uses the saved key.</span>}
             </div>
             {runError && <p className="field-error" role="alert" data-testid="run-error">{visible(runError)}</p>}
           </section>
-          <RealPanel lab={lab} />
+          {/* One primary per view: in Mock it is Run, in Real the Real lane's Send (final UI standard 3.1). */}
+          {lab.source === "real" && <RealPanel lab={lab} />}
         </div>
         <div className="stack">
           <Result last={lab.last} obs={lab.obs} source={lab.source || "mock"} />

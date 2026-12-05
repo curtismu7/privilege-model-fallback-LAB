@@ -1,5 +1,5 @@
 // The "What Privilege did" trace for one run (rule 25), built from the engine's result with the vendored gatewayTrace.js (mockTrace).
-// Step 1 is the app's call to the lab's mock gateway; its decisions are one per attempt (budget check, provider reply). Every provider call
+// Step 1 is the app's call to the lab's mock AI Gateway; its decisions are one per attempt (budget check, provider reply). Every provider call
 // the gateway made is its own step with its own request and response. The lab's gateway computed every decision, so every basis is `checked`.
 // Hosts are .example. The values shown as credentials are labelled lab mocks: the lab holds no credential for a key or a provider.
 import { mockTrace } from './gatewayTrace.js';
@@ -21,13 +21,13 @@ export function exchangesFor(result, { prompt, needed }) {
     decisions.push({ id: `budget-${a.position}`, label: `Budget of ${name(a)}`, outcome: 'pass', evidence: `${before} of ${snap.limit} tokens left, enough for the call (about ${needed}).` });
     decisions.push(a.ok
       ? { id: `provider-${a.position}`, label: `Provider call to ${name(a)}`, outcome: 'pass', evidence: `HTTP ${a.status} after ${a.latencyMs} ms; ${a.tokens} tokens charged to its own ledger.` }
-      : a.origin === 'gateway' ? { id: `gateway-${a.position}`, label: 'Gateway/key rate limit', outcome: 'fail', evidence: 'The gateway/key returned HTTP 429 before a provider call. No fallback is permitted.' }
+      : a.origin === 'gateway' ? { id: `gateway-${a.position}`, label: 'AI Gateway/key rate limit', outcome: 'fail', evidence: 'The AI Gateway/key returned HTTP 429 before a provider call. No fallback is permitted.' }
         : { id: `provider-${a.position}`, label: `Provider call to ${name(a)}`, outcome: 'info', evidence: a.reason === 'connection_failure' ? `No reply after ${a.latencyMs} ms. The next model is tried.` : a.reason === 'stream_failure' ? `Output began, then the stream failed after ${a.latencyMs} ms. No further model is tried.` : `Could not answer: HTTP ${a.status} (${a.error}) after ${a.latencyMs} ms. ${a.position < attempts.length - 1 ? 'The next model is tried.' : 'No further model is tried.'}` });
   }
   for (let p = attempts.length; p < result.ledgers.length; p++) {
     const last = attempts.at(-1);
     const why = result.ok ? 'an earlier model answered'
-      : last?.reason === 'gateway_rate_limited' ? 'the gateway/key 429 stopped the request before any fallback permission'
+      : last?.reason === 'gateway_rate_limited' ? 'the AI Gateway/key 429 stopped the request before any fallback permission'
         : /^stop_/.test(last?.reason ?? '') ? `provider HTTP ${last.status} does not cascade`
           : last?.reason === 'stream_failure' ? 'streamed output had begun'
             : 'the earlier failure does not permit a fallback';
@@ -39,11 +39,11 @@ export function exchangesFor(result, { prompt, needed }) {
     ? { ok: true, servedBy: result.servedBy, answer: result.answer, attempts: result.totals.attempts, note: 'Lab model: how the real response names the serving model is UNVERIFIED.' }
     : { ok: false, refusal: { code: result.refusal.code, message: result.refusal.message }, note: 'Lab model: the real refusal wording and status are UNVERIFIED; this lab returns a normal result.' };
   const first = {
-    step: 1, title: `App to gateway: ${result.ok ? `answered by ${name(result.servedBy)}` : `refused (${result.refusal.code})`}`, status: 200,
+    step: 1, title: `App to AI Gateway: ${result.ok ? `answered by ${name(result.servedBy)}` : `refused (${result.refusal.code})`}`, status: 200,
     trace: mockTrace({ url: GATEWAY_URL, authorization: 'Bearer MOCK-key-1 (a lab mock value, not a credential)', rpc: { messages: [{ role: 'user', content: prompt }] }, status: 200, body, requestHeaders: { accept: null }, decisions }),
   };
   const calls = attempts.filter((a) => !['out_of_budget', 'gateway_rate_limited'].includes(a.reason)).map((a, i) => ({
-    step: i + 2, title: `Gateway to provider: ${name(a)}`, status: a.status,
+    step: i + 2, title: `AI Gateway to provider: ${name(a)}`, status: a.status,
     trace: a.reason === 'connection_failure' ? {
       source: 'mock',
       request: { method: 'POST', url: providerUrl(a.provider), headers: { authorization: 'Bearer MOCK-provider-credential (a lab mock value, not a credential)', accept: 'application/json' }, body: { model: a.model, messages: [{ role: 'user', content: prompt }] } },

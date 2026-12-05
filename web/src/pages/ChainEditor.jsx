@@ -71,7 +71,7 @@ export default function ChainEditor({ draft, setDraft, timeoutMs, setTimeoutMs, 
           );
         })}
       </ol>
-      <div className="seg">
+      <div className="controls">
         <button type="button" onClick={add} disabled={draft.length >= limits.maxChain} data-testid="chain-add">Add a fallback model{draft.length >= limits.maxChain ? ` (limit ${limits.maxChain})` : ""}</button>
         <label className="inline">Timeout (ms)
           <input type="number" min={limits.minTimeoutMs} max={limits.maxTimeoutMs} step="1" inputMode="numeric" value={Number.isNaN(timeoutMs) ? "" : timeoutMs} onChange={(ev) => setTimeoutMs(ev.target.value === "" ? NaN : Number(ev.target.value))} data-testid="chain-timeout" aria-label="Timeout in milliseconds" />

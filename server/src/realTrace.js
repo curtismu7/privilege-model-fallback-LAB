@@ -8,7 +8,7 @@ export function realExchangeFor(result, via) {
   const headers = Object.fromEntries((result.headers || []).map(({ name, value }) => [name, value]));
   return {
     step: 1,
-    title: `App to Privilege gateway: ${result.text !== null ? 'answer observed' : 'named error, no mock replacement'}`,
+    title: `App to AI Gateway: ${result.text !== null ? 'answer observed' : 'named error, no mock replacement'}`,
     status: result.status,
     trace: result.status === null ? failureTrace({ url: `${via}${LANE_PATH}`, authorization: 'Bearer ******** (write-only virtual key; never read back)', requestHeaders: { accept: 'application/json', 'content-type': 'application/json' }, rpc, error: result.error?.message ?? 'No HTTP response was received.' }) : {
       source: 'real',
