@@ -8,7 +8,7 @@
 
 Mock model providers, an LLM key with a separate token ledger per model and a lab clock make no outbound call (a netguard enforces it). The release-contract trigger/refusal matrix, accounting and statuses are the lab's own model and **UNVERIFIED** against the product. Only the sentence about a second model, another provider and its own budget comes from the 2026-11-21 release notes (see `docs/spec.md` and Limits).
 
-With valid `PMF_LLM_GATEWAY_URL` and `PMF_LLM_VIRTUAL_KEY`, Real defaults on per workspace. It sends one bounded, non-streaming OpenAI-compatible request and shows observed response evidence only. It never replaces a failed request, including a gateway 429, with a Mock answer or treats it as fallback permission. No live-gateway verification has been run. The Mock or Real modal opens once per browser session.
+With valid `PMF_LLM_GATEWAY_URL` and `PMF_LLM_VIRTUAL_KEY`, Real defaults on per workspace. It sends one bounded, non-streaming OpenAI-compatible request and shows observed response evidence only. It never replaces a failed request, including an AI Gateway 429, with a Mock answer or treats it as fallback permission. No live AI Gateway verification has been run. The Mock or Real modal opens once per browser session.
 
 ## Run
 ```sh
@@ -26,6 +26,8 @@ Docker (OrbStack): `HOST_PORT=7836 docker compose up --build -d`, published on `
 Node 26. Heavy work on the Air: `air-test . -- npm test` (git add new files first). Tests need no web build and Real tests use loopback fakes, never live credentials.
 
 ## Pages
+The page follows the final UI standard (`docs/FINAL-UI-CONVERSION.md`): the shared header in one row (tabs, the Mock/Real switch, the Vertical picker, one View menu for theme, text size, Present and the talk track, the Demo Shelf link, Help, the version and Reset; on a phone the tabs and Vertical move into the menu sheet), the shared Mock or Real pop-up, and the shared verdict banner, chips and notices. Red is only the one primary action (Run in Mock, Send one Real request in Real) and a deny.
+
 - **Fallback**: in Mock, a primary plus at most one fallback (provider, model, separate budget and next provider state), a prompt, eleven scenarios and an explicit budget-period reset. The result puts the verdict first, then every attempt, budget meters, `GatewayTrace`, run observability and raw evidence. Real has a separate request panel and the same observed-result/evidence presentation.
 - **Diagram**: `model-fallback`, loaded by name from diagram-studio data: movable boxes, Simulate, Prev/Next, speed and Reset (also restores box positions).
 - **Stories and talk track**: eleven stories as data with `{{cast}}` tokens and four vertical packs (airlines, retail, health, finance; default AirGuard Airlines, a fictional airline), each opening its scenario. `docs/talk-track.md` feeds the page, header dialog and presenter mode (`P`).
