@@ -32,7 +32,9 @@ describe("shell: mode modal, mode toggle, presenter, talk track, reset", () => {
     expect(real).toHaveAttribute("aria-disabled", "true");
     const info = await h.lab.json("/api/info");
     expect(real).toHaveAttribute("title", info.realReason);
-    expect(text("real-reason")).toBe(info.realReason);
+    // The reason is the locked Real control's own description (the shared control's title), not a loose sr-only line.
+    expect(real).toHaveAccessibleDescription(info.realReason);
+    expect(screen.queryByTestId("real-reason")).toBeNull();
     expect(info.realReason).toMatch(/PMF_LLM_GATEWAY_URL/);
     expect(info.realReason).toMatch(/PMF_LLM_VIRTUAL_KEY/);
   });
@@ -128,6 +130,8 @@ describe("final-UI header", () => {
     await user.click(screen.getByTestId("menu-button"));
     const sheet = screen.getByTestId("menu-sheet");
     for (const p of PAGES) expect(within(sheet).getByRole("link", { name: p })).toBeInTheDocument();
+    const sections = within(sheet).getByRole("navigation", { name: "Menu sections" });
+    for (const p of PAGES) expect(within(sections).getByRole("link", { name: p })).toBeInTheDocument();
     await user.selectOptions(within(sheet).getByTestId("sheet-vertical-select"), "finance");
     await waitFor(() => expect(screen.getByTestId("vertical-select")).toHaveValue("finance"));
     await user.click(within(screen.getByTestId("menu-sheet")).getByRole("link", { name: "Limits (UNVERIFIED)" }));

@@ -141,7 +141,7 @@ export default function App() {
           onVersion={() => setAboutOpen((v) => !v)}
           onReset={reset}
         >
-          <div className="sheet__nav" aria-label="Menu sections">
+          <nav className="sheet__nav" aria-label="Menu sections">
             {tabLinks}
             {story && (
               <label className="sheet__vertical">Vertical
@@ -150,9 +150,8 @@ export default function App() {
                 </select>
               </label>
             )}
-          </div>
+          </nav>
         </TopMenu>
-        {realOff && <span className="sr-only" data-testid="real-reason">{realWhy}</span>}
       </header>
       <main className="page">
         {forgotten && (
