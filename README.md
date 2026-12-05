@@ -1,6 +1,6 @@
 # privilege-model-fallback-LAB
 
-**Tier: Demo.** An LLM key with one configured fallback answers when the primary is down, overloaded or out of budget. Deterministic Mock providers show the prioritized release contract; an explicitly configured Real lane makes one bounded, read-only gateway request.
+**Tier: Demo.** An LLM key with one configured fallback answers when the primary is down, overloaded or out of budget. Deterministic Mock providers show the prioritized release contract; an explicitly configured Real lane makes one bounded, read-only request to the AI Gateway.
 
 **Status: step 2 of 3 (web UI, presenter mode, talk track, content pack, Docker).** Step 3 (shelf registry entry, proxy route, submodule pin, release) is the owner's integration step and is not done here.
 
@@ -48,9 +48,9 @@ Each browser tab sends `X-Workspace` (default `default`); source, Mock key/budge
 `GET /api/scenarios`; `POST /api/scenario/:id`: `primary-healthy`, `primary-down`, `primary-overloaded`, `primary-out-of-budget`, `fallback-different-provider`, `both-budgets-exhausted`, `both-providers-down`, `gateway-rate-limited`, `one-model-chain`, `primary-connection-failure`, `slow-primary-timeout`. Each has a hand-written expected result and the UI shows whether it matched. `POST /api/budget-period/reset` restores Mock budgets independently of workspace Reset.
 
 ## Observability (rule 27)
-Mock leaves one stdout decision line per event and a shared six-layer panel: every event is tagged **simulated**, empty layers say **not logged**, and no product log is claimed read. The trace distinguishes budget checks, provider-origin failures, connection failure, gateway/key 429 and the serving attempt.
+Mock leaves one stdout decision line per event and a shared six-layer panel: every event is tagged **simulated**, empty layers say **not logged**, and no product log is claimed read. The trace distinguishes budget checks, provider-origin failures, connection failure, AI Gateway/key 429 and the serving attempt.
 
-Real records only **response** evidence: the AI Gateway's OpenAI-compatible HTTP status, bounded response text/usage and allowed serving-model/fallback/request headers; otherwise it records absent evidence. It never reads logs, invents internal authentication/policy/fallback decisions or calls an observed fallback header proof of an internal gateway decision. Its stdout line contains only timestamp, lab, status and latency, never a prompt or key. The panel names where real product logs *could* stream, not where this lab read them.
+Real records only **response** evidence: the AI Gateway's OpenAI-compatible HTTP status, bounded response text/usage and allowed serving-model/fallback/request headers; otherwise it records absent evidence. It never reads logs, invents internal authentication/policy/fallback decisions or calls an observed fallback header proof of an internal AI Gateway decision. Its stdout line contains only timestamp, lab, status and latency, never a prompt or key. The panel names where real product logs *could* stream, not where this lab read them.
 
 ## Vendored
 `server/src/model-gateway-sim/` is copied byte for byte from `shared/model-gateway-sim` and pinned by `server/test/model-gateway-sim.sha256`. `server/src/health.js`, `gatewayTrace.js`, `runObservability.js`, `web/src/{top-menu,floating-dialog,diagram-kit,gateway-trace,run-observability,talk-track}/`, `web/src/components/JsonPane.*` and `web/src/standalone-ui.css` are family copies pinned by tests. Never hand-edit: change shared first, re-vendor and re-pin. `server/diagrams/model-fallback.json` is a pinned byte copy of diagram-studio data.
