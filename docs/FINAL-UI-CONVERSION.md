@@ -28,11 +28,10 @@ State at the end: **NOT COMPLETE: parked items below**
 
 ## Blocked (questions for the owner)
 
-- **P9 escape comment (owner decision pending, covers this lab and model-armor):** `web/src/App.jsx` keeps `/* ui-pattern: allow P9 ... */` so Stories and Limits (no primary action) pass P9. It stays unchanged until the owner decides whether a read-only page may carry the escape or the checker should accept a page with no primary.
 - Open: should this lab have an agent persona (chat) for B5, or stay a key, a prompt and Run like semantic-cache? Should the 600 to 899px header be one row?
 
 ## Expected notices
 
-`check-ui-patterns` with this lab's pages on the allowlist: 4 pages ENFORCED PASS. P9 on Stories and Limits uses the escape in `web/src/App.jsx` (read-only pages with no action that moves the story; Dismiss and Try again belong to their notices); S1 and T5 on Fallback come only from the shared `run-observability.css` (parked item 2). Without an allowlist entry the four pages are advisory PASS.
+`check-ui-patterns` with this lab's pages on the allowlist: 4 pages ENFORCED PASS. P9 on Stories and Limits passes with no escape: they have no primary action, and the checker leaves the notices' own Dismiss and Try again buttons out of the count (owner decision 2026-12-05, AI-DEMO-Standalone #948); S1 and T5 on Fallback come only from the shared `run-observability.css` (parked item 2). Without an allowlist entry the four pages are advisory PASS.
 `check-ui-patterns` T1 (WARN, visible with `--json` or `--verbose`): `web/src/app.css:17-18`, `color-mix(in srgb, var(--on-box) 10%|16%, transparent)` for the tab hover and selected fill on the dark bar. It stays: it is the exact expression the shared sheet uses for the bar's pressed segment and buttons (`standalone-ui.css` `.shell-bar .seg button[aria-pressed]`, `.shell-bar .tbtn:hover`), there is no shared token for that tint, and the checker flags only the `transparent` keyword. The fix belongs in the shared sheet (a token, or a shared `.shell-nav a` rule); the semantic-cache lab carries the same two lines.
 `check-css.sh` exits 1 only for the italic rule in the shared `run-observability.css` (line 86), byte-identical to the shared file; the converted semantic-cache and bedrock labs show the same.
