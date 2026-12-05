@@ -35,7 +35,7 @@ export const LAB_MODEL = Object.freeze([
   'If no model answers, the result is a named refusal: all_budgets_exhausted, all_providers_failed, chain_exhausted (a mix) or no_fallback_configured (a one-model chain). It is returned as a normal result with ok false.',
   'Provider state is set per model in the chain, not per provider. The simulator labels remain provider-a, provider-b and bedrock-assumed-role-stub.',
   'The Bedrock assumed-role target is configuration by IAM-role reference only, with no live Bedrock implementation or credentials.',
-  'With valid PMF_LLM_GATEWAY_URL and PMF_LLM_VIRTUAL_KEY, Real defaults on per workspace and sends one bounded, non-streaming OpenAI-compatible gateway request. Without them Mock stays available and selecting Real explains the missing settings with a 409.',
+  'With valid PMF_LLM_GATEWAY_URL and PMF_LLM_VIRTUAL_KEY, Real defaults on per workspace and sends one bounded, non-streaming OpenAI-compatible request to the AI Gateway. Without them Mock stays available and selecting Real explains the missing settings with a 409.',
   'Real reports only observed request/response fields; a failure, including an AI Gateway 429, never becomes a fallback decision or a Mock answer.',
 ]);
 

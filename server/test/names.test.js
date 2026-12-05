@@ -59,3 +59,18 @@ test('a Real 200 row says the AI Gateway answered', () => {
   const msgs = realEventsFor(ok, BASE).map((e) => e.message).join(' ');
   assert.match(msgs, /The AI Gateway answered HTTP 200/);
 });
+
+test('Mock and Real event messages say "AI Gateway"; only the shared layer is named "agent gateway"', () => {
+  const BARE = /(^|[^I] )gateway\b|^Gateway\b|[^I] Gateway\b/;
+  const clean = (m) => m.replace(/agent gateway/gi, '');
+  for (const s of SCENARIOS) {
+    const events = eventsFor(runScenario(s.id).result, { needed: estimateTokens(s.prompt), baseMs: BASE });
+    for (const e of events) assert.doesNotMatch(clean(e.message), BARE, `${s.id}: ${e.message}`);
+  }
+});
+
+test('the Limits lists and the banner say "AI Gateway", never a bare "gateway"', async () => {
+  const BARE = /(^|[^I] )gateway\b|^Gateway\b|[^I] Gateway\b/;
+  const data = await import('../src/data.js');
+  for (const line of [data.BANNER, ...data.UNVERIFIED, ...data.SOURCED, ...data.LAB_MODEL, ...data.NOT_CLAIMED]) assert.doesNotMatch(line, BARE, line);
+});

@@ -5,7 +5,7 @@ import { SERVICE } from './runObs.js';
 const WHY = {
   person: 'This lab has no signed-in person: the virtual key belongs to an app.',
   authorize: 'No separate Authorize decision is returned by this OpenAI-compatible lane.',
-  gateway: 'The observed AI Gateway response is under Privilege; this lab reads no gateway logs.',
+  gateway: 'The observed AI Gateway response is under Privilege; this lab reads no AI Gateway logs.',
   agent: 'The app request was made, but it left no product log that this lab reads.',
   resource: 'No provider-native response or provider log is separately observed by this lane.',
 };

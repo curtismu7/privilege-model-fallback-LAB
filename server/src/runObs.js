@@ -24,7 +24,7 @@ export function eventsFor(result, { needed, baseMs }) {
   const ev = [];
   const push = (offset, e) => ev.push({ ...e, at: iso(baseMs + offset) });
   let offset = 0;
-  push(0, { layer: 'agent', step: 'request', actor: 'app', outcome: 'info', message: 'The app called the gateway with its LLM key (key-1). The lab holds no credential for it.', detail: { key: 'key-1', chain: result.ledgers.map((l) => `${l.provider}/${l.model}`) } });
+  push(0, { layer: 'agent', step: 'request', actor: 'app', outcome: 'info', message: 'The app called the AI Gateway with its LLM key (key-1). The lab holds no credential for it.', detail: { key: 'key-1', chain: result.ledgers.map((l) => `${l.provider}/${l.model}`) } });
   for (const a of result.attempts) {
     const snap = result.ledgers[a.position];
     const before = snap.remaining + (a.tokens ?? 0); // only a serving or partially streamed reply charges its model
@@ -36,7 +36,7 @@ export function eventsFor(result, { needed, baseMs }) {
     push(offset, { layer: 'privilege', step: 'budget-check', actor: name(a), outcome: 'allowed', message: `Budget check: ${name(a)} has ${before} of ${snap.limit} tokens left, enough for the call (about ${needed}).`, detail: budget });
     offset += a.latencyMs;
     if (a.reason === 'gateway_rate_limited') {
-      push(offset, { layer: 'privilege', step: 'gateway-rate-limit', actor: 'gateway', outcome: 'refused', message: `The gateway/key refused the call with HTTP 429 before a provider call. This never triggers fallback.`, detail: { position: a.position, status: 429, origin: 'gateway', latencyMs: 0 } });
+      push(offset, { layer: 'privilege', step: 'gateway-rate-limit', actor: 'gateway', outcome: 'refused', message: `The AI Gateway/key refused the call with HTTP 429 before a provider call. This never triggers fallback.`, detail: { position: a.position, status: 429, origin: 'gateway', latencyMs: 0 } });
       continue;
     }
     push(offset, { layer: 'resource', step: 'provider-reply', actor: name(a), outcome: 'info', message: a.reason === 'connection_failure' ? `${name(a)} could not be reached; no HTTP response arrived after ${a.latencyMs} ms.` : a.reason === 'stream_failure' ? `${name(a)} produced partial output, then the stream failed after ${a.latencyMs} ms; no fallback was attempted.` : a.ok ? `${name(a)} replied HTTP ${a.status} after ${a.latencyMs} ms.` : `${name(a)} replied HTTP ${a.status} (${a.error}) after ${a.latencyMs} ms.`, detail: { position: a.position, status: a.status, latencyMs: a.latencyMs, error: a.error } });
@@ -71,5 +71,5 @@ export async function buildRunRecord(run, { clock = Date.now } = {}) {
 // Where a run leaves logs and where they could stream (rule 27: the README says the same). The lab reads no log and claims no product logged anything.
 export const STREAMS = Object.freeze([
   { product: 'This lab (stdout)', lives: 'one line per decision on the lab\'s standard output (docker logs)', streams: 'a collector could ship it to a log index; this lab does not' },
-  { product: 'The AI Gateway in PingOne Privilege', lives: 'Real shows response fields only; this lab reads no gateway logs', streams: 'the Privilege SIEM export; whether the product logs a fallback is UNVERIFIED' },
+  { product: 'The AI Gateway in PingOne Privilege', lives: 'Real shows response fields only; this lab reads no AI Gateway logs', streams: 'the Privilege SIEM export; whether the product logs a fallback is UNVERIFIED' },
 ]);
