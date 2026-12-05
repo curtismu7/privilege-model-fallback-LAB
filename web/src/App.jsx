@@ -155,7 +155,6 @@ export default function App() {
       </header>
       <main className="page">
         {forgotten && (
-          /* ui-pattern: allow P9 Stories and Limits are read-only pages with no action that moves the story, so they have no primary; Dismiss and Try again are the notices' own recovery actions */
           <Notice tone="warn" testId="workspace-forgotten" action={<button type="button" onClick={() => setForgotten(false)} data-testid="workspace-forgotten-dismiss">Dismiss</button>}>
             The server forgot this workspace; the lab was reset to its defaults.
           </Notice>
