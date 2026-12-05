@@ -1,6 +1,6 @@
 # Final UI conversion: privilege-model-fallback-LAB
 
-Date: 2026-12-05   Standard: `AI-DEMO-Standalone/docs/specs/2026-11-29-final-ui-standard.md` @ `c09918f5` (meta `origin/main`)   PR: the draft PR from branch `final-ui/convert`
+Date: 2026-12-05   Standard: `AI-DEMO-Standalone/docs/specs/2026-11-29-final-ui-standard.md` @ `c09918f5` (meta `origin/main`)   PR: https://github.com/curtismu7/privilege-model-fallback-LAB/pull/14 (draft)
 Classification: agent run **none** (no agent: an LLM key, a prompt and Run) · business story **yes** · Story **no** · take/e2e **no**
 State at the end: **NOT COMPLETE: parked items below**
 
