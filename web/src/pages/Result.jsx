@@ -12,7 +12,7 @@ const name = (m) => `${m.provider}/${m.model}`;
 export function Verdict({ body, scenario }) {
   const served = body.servedBy; // body is the engine's result; scenario (or null) is the scenario's own verdict
   return (
-    <Card tone="neutral" kicker={scenario ? `Scenario: ${scenario.title}` : "Your run on the key (Mock engine)"} testId="verdict">
+    <Card tone="neutral" kicker={scenario ? `Scenario: ${scenario.title} (Mock engine)` : "Your run on the key (Mock engine)"} testId="verdict">
       <h2 className="sr-only">Verdict</h2>
       {body.ok ? (
         <>

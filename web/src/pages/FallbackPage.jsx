@@ -82,7 +82,7 @@ export default function FallbackPage({ lab }) {
   return (
     <div className="stack">
       <section className="card" data-testid="scenarios" aria-label="Scenarios">
-        <p className="kicker">Scenarios</p>
+        <p className="kicker">Scenarios (Mock engine)</p>
         <h2 className="card__title">Eleven scripted runs, each with a hand-written expected result</h2>
         <div className="controls" role="group" aria-label="Scenarios">
           {scenarios.map((s) => <button key={s.id} type="button" aria-pressed={active === s.id} disabled={lab.busy} onClick={() => runScenario(s.id)} data-testid={`scenario-${s.id}`}>{s.title}</button>)}

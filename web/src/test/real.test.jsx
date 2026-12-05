@@ -1,5 +1,5 @@
 import http from "node:http";
-import { act, render } from "@testing-library/react";
+import { act, render, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { screen, text, useLabHarness, waitFor } from "./util.jsx";
 import { jsonResponse } from "./harness.js";
@@ -138,6 +138,18 @@ describe("configured Real gateway UI against a loopback fake", () => {
     await waitFor(() => expect(text("ro-basis")).toMatch(/None of them was read from a product log/));
     expect(screen.getByTestId("mode-real")).toHaveAttribute("aria-pressed", "true");
     expect(document.body).not.toHaveTextContent(/This record was collected in mock mode but the page is in real mode/);
+    expect(gw.seen).toHaveLength(0);
+  });
+
+  it("in Real, a scenario result and the Scenarios card say they come from the Mock engine, next to the verdict", async () => {
+    const gw = await fakeGateway(() => ({ status: 200, body: { choices: [{ message: { content: "Not used." } }] } }));
+    const user = await mountReal(gw);
+    expect(screen.getByTestId("mode-real")).toHaveAttribute("aria-pressed", "true");
+    expect(within(await screen.findByTestId("scenarios")).getByText(/^Scenarios \(Mock engine\)$/)).toBeInTheDocument();
+    await user.click(await screen.findByTestId("scenario-both-budgets-exhausted"));
+    const verdict = await screen.findByTestId("verdict");
+    expect(within(verdict).getByText("Scenario: Both budgets exhausted (Mock engine)")).toBeInTheDocument();
+    expect(text("verdict-chip")).toBe("REFUSED");
     expect(gw.seen).toHaveLength(0);
   });
 
