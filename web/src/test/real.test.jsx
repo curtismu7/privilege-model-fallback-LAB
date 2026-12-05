@@ -33,6 +33,18 @@ async function fakeGateway(reply) {
   };
 }
 
+// The header's Mock | Real is the shared TopMenu control, which cannot be disabled: a press while a run is in flight is refused by the
+// page (no POST /api/mode, the mode stays) and the page says why. This is what the old disabled buttons guarded.
+async function pressRefusedWhileBusy(user) {
+  const posts = () => h.lab.calls.filter((c) => c.path === "/api/mode" && c.method === "POST").length;
+  const before = posts();
+  const mode = text("mode");
+  await user.click(screen.getByTestId(mode === "Real" ? "mode-mock" : "mode-real"));
+  expect(await screen.findByTestId("mode-wait")).toHaveTextContent("Wait for this run to finish before changing modes");
+  expect(posts()).toBe(before);
+  expect(text("mode")).toBe(mode);
+}
+
 function mountReal(gw, opts = {}) {
   return h.mount({ env: gw.env, gatewayTestOverride: { allowLoopbackHttp: true }, onStop: gw.close, ...opts });
 }
@@ -116,12 +128,10 @@ describe("configured Real gateway UI against a loopback fake", () => {
     const user = await mountReal(gw);
     await user.click(await screen.findByTestId("real-run"));
     await waitFor(() => expect(gw.seen).toHaveLength(1));
-    await waitFor(() => {
-      expect(screen.getByTestId("mode-mock")).toBeDisabled();
-      expect(screen.getByTestId("mode-real")).toBeDisabled();
-    });
+    await pressRefusedWhileBusy(user);
     release();
     await screen.findByTestId("real-verdict");
+    await waitFor(() => expect(screen.queryByTestId("mode-wait")).toBeNull());
     await user.click(screen.getByTestId("mode-mock"));
     await waitFor(() => expect(text("mode")).toBe("Mock"));
     await screen.findByTestId("result-empty");
@@ -175,11 +185,10 @@ describe("configured Real gateway UI against a loopback fake", () => {
       await user.click(await screen.findByTestId("real-run"));
       await screen.findByTestId("real-verdict");
       await waitFor(() => expect(intercepted).toBe(1));
-      expect(screen.getByTestId("mode-mock")).toBeDisabled();
-      expect(screen.getByTestId("mode-mock")).toHaveAttribute("title", "Wait for this run to finish before changing modes");
+      await pressRefusedWhileBusy(user);
       expect(screen.getByTestId("mode")).toHaveTextContent("Real");
       await act(async () => { releaseFirst(); await firstPending; });
-      await waitFor(() => expect(screen.getByTestId("mode-mock")).toBeEnabled());
+      await waitFor(() => expect(screen.queryByTestId("mode-wait")).toBeNull());
       await user.click(screen.getByTestId("mode-mock"));
       await waitFor(() => expect(screen.getByTestId("mode")).toHaveTextContent("Mock"));
       await screen.findByTestId("result-empty");
@@ -206,12 +215,10 @@ describe("configured Real gateway UI against a loopback fake", () => {
       const user = await mountReal(gw);
       await user.click(await screen.findByTestId("run"));
       await waitFor(() => expect(run).toMatchObject({ ok: true }));
-      await waitFor(() => {
-        expect(screen.getByTestId("mode-mock")).toBeDisabled();
-        expect(screen.getByTestId("mode-real")).toBeDisabled();
-      });
+      await pressRefusedWhileBusy(user);
       finishRun();
       await screen.findByTestId("verdict");
+      await waitFor(() => expect(screen.queryByTestId("mode-wait")).toBeNull());
       await user.click(screen.getByTestId("mode-mock"));
       await waitFor(() => expect(text("mode")).toBe("Mock"));
       await screen.findByTestId("result-empty");

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { screen, useLabHarness, waitFor, within } from "./util.jsx";
 
-// The header's Shelf link back to the Demo Shelf (owner, 2026-12-03): <ShelfLink/> in the TopMenu asks this lab's GET /api/shelf, which answers from SHELF_URL.
+// The header's Shelf link back to the Demo Shelf (owner, 2026-12-03): TopMenu's shelf prop asks this lab's GET /api/shelf, which answers from SHELF_URL.
 const h = useLabHarness();
 const header = () => document.querySelector("header");
 
@@ -11,6 +11,7 @@ describe("Shelf link", () => {
     const link = await within(header()).findByRole("link", { name: "Shelf" });
     expect(link).toHaveAttribute("href", "https://shelf.example:8443/demo-shelf");
     expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("data-testid", "shelf-link");
     expect(within(header()).getAllByRole("link", { name: "Shelf" })).toHaveLength(1);
     expect(h.lab.calls.filter((c) => c.path === "/api/shelf")).toHaveLength(1);
   });

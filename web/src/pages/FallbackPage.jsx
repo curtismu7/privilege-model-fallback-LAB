@@ -84,7 +84,7 @@ export default function FallbackPage({ lab }) {
       <section className="card" data-testid="scenarios" aria-label="Scenarios">
         <p className="kicker">Scenarios</p>
         <h2 className="card__title">Eleven scripted runs, each with a hand-written expected result</h2>
-        <div className="seg" role="group" aria-label="Scenarios">
+        <div className="controls" role="group" aria-label="Scenarios">
           {scenarios.map((s) => <button key={s.id} type="button" aria-pressed={active === s.id} disabled={lab.busy} onClick={() => runScenario(s.id)} data-testid={`scenario-${s.id}`}>{s.title}</button>)}
         </div>
         {activeScenario ? (
@@ -110,7 +110,7 @@ export default function FallbackPage({ lab }) {
             <label>Prompt (up to {limits.maxPromptChars} characters)
               <textarea rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} data-testid="prompt" maxLength={limits.maxPromptChars + 1000} />
             </label>
-            <div className="seg">
+            <div className="controls">
               <button type="button" className="primary" onClick={run} disabled={lab.busy || dirty || chainProblems(draft, timeoutMs, limits).any} data-testid="run">Run on this key</button>
               {dirty && <span className="muted" data-testid="run-hint">Save the key first: a run uses the saved key.</span>}
             </div>

@@ -29,7 +29,7 @@ describe("shell: mode modal, mode toggle, presenter, talk track, reset", () => {
     expect(text("mode")).toBe("Mock");
     expect(screen.getByTestId("mode-mock")).toHaveAttribute("aria-pressed", "true");
     const real = screen.getByTestId("mode-real");
-    expect(real).toBeDisabled();
+    expect(real).toHaveAttribute("aria-disabled", "true");
     const info = await h.lab.json("/api/info");
     expect(real).toHaveAttribute("title", info.realReason);
     expect(text("real-reason")).toBe(info.realReason);
@@ -41,7 +41,7 @@ describe("shell: mode modal, mode toggle, presenter, talk track, reset", () => {
     // a page that was told Real is available (the server still refuses it)
     const user = await h.mount({ overrides: { "/api/info": async (_init, _u, go) => { const r = await go(); return jsonResponse(200, { ...(await r.json()), realAvailable: true }); } } });
     const real = screen.getByTestId("mode-real");
-    expect(real).not.toBeDisabled();
+    expect(real).toHaveAttribute("aria-disabled", "false");
     await user.click(real);
     const info = await h.lab.json("/api/info");
     await waitFor(() => expect(screen.getByTestId("mode-error-banner")).toHaveTextContent(info.realReason));
@@ -92,5 +92,47 @@ describe("shell: mode modal, mode toggle, presenter, talk track, reset", () => {
     const user = await h.mount();
     for (const p of PAGES) { await nav(user, p); expect(screen.getByTestId("head-intro").textContent.length, p).toBeGreaterThan(30); }
     expect(document.querySelectorAll("h1")).toHaveLength(1);
+  });
+
+});
+
+// Final UI header (standard section 5): the shared TopMenu, one View menu for theme and text size, the tabs again in the phone sheet.
+describe("final-UI header", () => {
+  it("has no theme or text-size select of its own: the View menu holds both, and they work", async () => {
+    const user = await h.mount();
+    const header = document.querySelector("header");
+    for (const id of ["mode-select", "theme-select", "font-select", "font-stepper"]) expect(screen.queryByTestId(id), id).toBeNull();
+    // The only selects are the Vertical picker and its copy for the phone sheet.
+    expect([...header.querySelectorAll("select")].map((e) => e.dataset.testid).sort()).toEqual(["sheet-vertical-select", "vertical-select"]);
+    expect(screen.getByTestId("mode-seg")).toBeInTheDocument();
+    expect(screen.queryByTestId("view-pop")).toBeNull();
+    await user.click(screen.getByTestId("view-menu"));
+    await user.click(screen.getByTestId("view-theme-dark"));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(window.localStorage.getItem("pmf.theme")).toBe("dark");
+    await user.click(screen.getByTestId("view-font-L"));
+    expect(document.documentElement.style.getPropertyValue("--fs")).toBe("18px");
+    await user.click(screen.getByTestId("view-theme-auto"));
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+    await user.click(screen.getByTestId("view-font-M"));
+  });
+
+  it("names the presenter control Present", async () => {
+    await h.mount();
+    expect(screen.getByTestId("presenter")).toHaveTextContent("Present");
+    expect(screen.getByTestId("presenter")).not.toHaveTextContent("Presenter");
+  });
+
+  it("the phone menu sheet carries every tab and the Vertical picker; picking a tab opens it and closes the sheet", async () => {
+    const user = await h.mount();
+    await user.click(screen.getByTestId("menu-button"));
+    const sheet = screen.getByTestId("menu-sheet");
+    for (const p of PAGES) expect(within(sheet).getByRole("link", { name: p })).toBeInTheDocument();
+    await user.selectOptions(within(sheet).getByTestId("sheet-vertical-select"), "finance");
+    await waitFor(() => expect(screen.getByTestId("vertical-select")).toHaveValue("finance"));
+    await user.click(within(screen.getByTestId("menu-sheet")).getByRole("link", { name: "Limits (UNVERIFIED)" }));
+    expect(screen.queryByTestId("menu-sheet")).toBeNull();
+    expect(window.location.hash).toBe("#limits");
+    expect(await screen.findByTestId("limits-sourced")).toBeInTheDocument();
   });
 });

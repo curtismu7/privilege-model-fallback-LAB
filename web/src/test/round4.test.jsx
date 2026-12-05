@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { validateConfig } from "../../../server/src/customer.js";
 import { FORGOTTEN_EVENT, forgetWorkspace, noteFreshness, wasSeen, workspaceFetch, workspaceId } from "../workspace.js";
-import { screen, text, useLabHarness, waitFor } from "./util.jsx";
+import { screen, text, useLabHarness, waitFor, within } from "./util.jsx";
 
 const h = useLabHarness();
 const scenarioPosts = () => h.lab.calls.filter((c) => c.path.startsWith("/api/scenario/") && c.method === "POST").length;
@@ -20,7 +20,7 @@ describe("customer.config: the tagline is shown and a bad field is not silent", 
     expect(items).toEqual(customer.warnings);
     expect(items.length).toBeGreaterThanOrEqual(2);
     expect(items.join()).toMatch(/vertical/); expect(items.join()).toMatch(/cast\.app/);
-    await user.click(screen.getByRole("link", { name: "Diagram" }));
+    await user.click(within(screen.getByRole("navigation", { name: "Lab sections" })).getByRole("link", { name: "Diagram" })); // the bar's tab (TopMenu repeats the tabs for the phone sheet)
     expect(text("tagline")).toBe("Fallback, in plain words");
   });
   it("nothing to warn about: no warnings card, the default tagline", async () => {
