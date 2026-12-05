@@ -50,6 +50,14 @@ function mountReal(gw, opts = {}) {
 }
 
 describe("configured Real gateway UI against a loopback fake", () => {
+  it("in Real the Real lane's Send is the one primary; the Mock run beside it is a plain button", async () => {
+    const gw = await fakeGateway(() => ({ status: 200, body: { choices: [{ message: { content: "Not used." } }] } }));
+    await mountReal(gw);
+    expect(await screen.findByTestId("real-run")).toHaveClass("primary");
+    expect(screen.getByTestId("run")).not.toHaveClass("primary");
+    expect(document.querySelectorAll("main button.primary")).toHaveLength(1);
+  });
+
   it("the Limits page names the mode the lab is in: with Real configured it never says Mock is the only mode", async () => {
     const gw = await fakeGateway(() => ({ status: 200, body: { choices: [{ message: { content: "Not used." } }] } }));
     await mountReal(gw, { page: "limits" });

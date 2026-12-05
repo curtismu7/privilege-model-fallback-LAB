@@ -111,12 +111,13 @@ export default function FallbackPage({ lab }) {
               <textarea rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} data-testid="prompt" maxLength={limits.maxPromptChars + 1000} />
             </label>
             <div className="controls">
-              <button type="button" className="primary" onClick={run} disabled={lab.busy || dirty || chainProblems(draft, timeoutMs, limits).any} data-testid="run">Run on this key</button>
+              <button type="button" className={lab.source === "mock" ? "primary" : ""} onClick={run} disabled={lab.busy || dirty || chainProblems(draft, timeoutMs, limits).any} data-testid="run">Run on this key</button>
               {dirty && <span className="muted" data-testid="run-hint">Save the key first: a run uses the saved key.</span>}
             </div>
             {runError && <p className="field-error" role="alert" data-testid="run-error">{visible(runError)}</p>}
           </section>
-          <RealPanel lab={lab} />
+          {/* One primary per view: in Mock it is Run, in Real the Real lane's Send (final UI standard 3.1). */}
+          {lab.source === "real" && <RealPanel lab={lab} />}
         </div>
         <div className="stack">
           <Result last={lab.last} obs={lab.obs} source={lab.source || "mock"} />

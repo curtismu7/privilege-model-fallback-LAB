@@ -8,6 +8,7 @@ import DiagramPage from "./pages/DiagramPage.jsx";
 import StoriesPage from "./pages/StoriesPage.jsx";
 import LimitsPage from "./pages/LimitsPage.jsx";
 import { visible } from "./safeText";
+import { Notice, NoticeIcon } from "./components/Bits.jsx";
 import { FORGOTTEN_EVENT } from "./workspace.js";
 import { dialogItems } from "./talk";
 import AboutDialog from "./about/AboutDialog.jsx";
@@ -155,20 +156,20 @@ export default function App() {
       </header>
       <main className="page">
         {forgotten && (
-          <p className="field-error" role="alert" data-testid="workspace-forgotten">
-            The server forgot this workspace; the lab was reset to its defaults.{" "}
-            <button type="button" onClick={() => setForgotten(false)} data-testid="workspace-forgotten-dismiss">Dismiss</button>
-          </p>
+          /* ui-pattern: allow P9 Stories and Limits are read-only pages with no action that moves the story, so they have no primary; Dismiss and Try again are the notices' own recovery actions */
+          <Notice tone="warn" testId="workspace-forgotten" action={<button type="button" onClick={() => setForgotten(false)} data-testid="workspace-forgotten-dismiss">Dismiss</button>}>
+            The server forgot this workspace; the lab was reset to its defaults.
+          </Notice>
         )}
-        {lab.modeError && <p className="field-error" role="alert" data-testid="mode-error-banner">{lab.modeError}</p>}
-        {modeWait && <p className="reset-note" role="status" data-testid="mode-wait">Wait for this run to finish before changing modes. The mode did not change.</p>}
+        {lab.modeError && <Notice tone="error" testId="mode-error-banner">{lab.modeError}</Notice>}
+        {modeWait && <Notice tone="info" testId="mode-wait">Wait for this run to finish before changing modes. The mode did not change.</Notice>}
         {lab.error && (
-          <div className="field-error" role="alert" data-testid="load-error">
-            <p>Could not load the lab ({lab.error}). Is the server running?</p>
-            <button type="button" onClick={lab.reload} data-testid="retry">Try again</button>
-          </div>
+          <Notice tone="error" testId="load-error" action={<button type="button" onClick={lab.reload} data-testid="retry">Try again</button>}>
+            Could not load the lab ({lab.error}). Check the lab server is running, then Try again.
+          </Notice>
         )}
-        <p className={resetMsg ? "reset-note" : "sr-only"} role="status" aria-live="polite" data-testid="reset-note">{resetMsg}</p>
+        {/* Always mounted, so a screen reader hears the reset; it is a visible notice only while it has words. */}
+        <div className={resetMsg ? "notice reset-note" : "sr-only"} data-tone="info" role="status" aria-live="polite" data-testid="reset-note">{resetMsg && <NoticeIcon tone="info" />}{resetMsg && <div className="notice__body">{resetMsg}</div>}</div>
         {!presenter && <div className="page-head">{story?.tagline && <p className="muted" data-testid="tagline">{visible(story.tagline)}</p>}<p className="head__intro" data-testid="head-intro">{PAGE_INTRO[page]}</p></div>}
         {presenter && <PresenterSay say={say} heading={null} />}
         <div id={`panel-${page}`}>

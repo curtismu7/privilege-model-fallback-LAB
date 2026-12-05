@@ -135,4 +135,20 @@ describe("final-UI header", () => {
     expect(window.location.hash).toBe("#limits");
     expect(await screen.findByTestId("limits-sourced")).toBeInTheDocument();
   });
+
+  it("messages are shared notices: an error is the only alert, a reset note is a status (final UI standard 3.3)", async () => {
+    const user = await h.mount({ overrides: { "/api/info": async (_init, _u, go) => { const r = await go(); return jsonResponse(200, { ...(await r.json()), realAvailable: true }); } } });
+    await user.click(screen.getByTestId("mode-real"));
+    const err = await screen.findByTestId("mode-error-banner");
+    expect(err).toHaveClass("notice");
+    expect(err).toHaveAttribute("data-tone", "error");
+    expect(err).toHaveAttribute("role", "alert");
+    await user.click(screen.getByTestId("reset"));
+    await waitFor(() => expect(screen.getByTestId("reset-note")).toHaveTextContent(/Reset: the key is back/));
+    const note = screen.getByTestId("reset-note");
+    expect(note).toHaveClass("notice");
+    expect(note).toHaveAttribute("data-tone", "info");
+    expect(note).toHaveAttribute("role", "status");
+    for (const a of document.querySelectorAll("main [role='alert']")) if (a.classList.contains("notice")) expect(a).toHaveAttribute("data-tone", "error");
+  });
 });

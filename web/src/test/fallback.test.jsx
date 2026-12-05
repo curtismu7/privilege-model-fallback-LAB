@@ -96,7 +96,7 @@ describe("Fallback page: your own key and run", () => {
     await user.click(screen.getByTestId("run"));
     await screen.findByTestId("verdict");
     expect(text("served-by")).toBe("provider-a/model-a-small");
-    expect(text("verdict")).toContain("Your run on the live key");
+    expect(text("verdict")).toContain("Your run on the key (Mock engine)"); // "live" read as Real once the lab had a Real lane (final UI criterion 17)
     expect(screen.queryByTestId("expectation")).toBeNull();
     expect(screen.getByTestId("meter-0")).toHaveTextContent("0 of 1000 tokens spent");
     expect(screen.getByTestId("meter-1")).toHaveTextContent("123 of 500 tokens spent");
@@ -173,5 +173,42 @@ describe("Fallback page: your own key and run", () => {
     await screen.findByTestId("chain-editor");
     await user.click(screen.getByTestId("run"));
     expect(await screen.findByTestId("run-error")).toHaveTextContent(/did not answer/);
+  });
+});
+
+// Final UI standard 3.2 and 3.4: the verdict is the shared banner (a mark, a large word and why), its tone from the result; a status is a
+// shared chip with a word and a shape. A refusal is never shown in the answered tone.
+describe("final-UI verdict banner and chips", () => {
+  it("an answered run is an allow banner with the serving model in its reason; every chip on the page carries a tone and a word", async () => {
+    const user = await h.mount();
+    await user.click(await screen.findByTestId("scenario-primary-down"));
+    const banner = await screen.findByTestId("verdict-banner");
+    expect(banner).toHaveClass("verdict");
+    expect(banner).toHaveAttribute("data-verdict", "allow");
+    expect(banner.querySelector("svg.verdict__mark")).not.toBeNull();
+    expect(within(banner).getByTestId("verdict-chip")).toHaveClass("verdict__word");
+    expect(text("verdict-chip")).toBe("ANSWERED");
+    expect(within(banner).getByTestId("verdict-line")).toHaveClass("verdict__why");
+    const chips = [...document.querySelectorAll("main .chip")];
+    expect(chips.length).toBeGreaterThan(0);
+    for (const c of chips) { expect(c.dataset.tone, c.outerHTML).toMatch(/^(ok|deny|wait|info|neutral)$/); expect(c.textContent.trim().length, c.outerHTML).toBeGreaterThan(0); }
+    expect(document.querySelectorAll("main .tag")).toHaveLength(0);
+  });
+
+  it("a named refusal is a deny banner, never the allow tone", async () => {
+    const user = await h.mount();
+    await user.click(await screen.findByTestId("scenario-both-budgets-exhausted"));
+    const banner = await screen.findByTestId("verdict-banner");
+    expect(banner).toHaveAttribute("data-verdict", "deny");
+    expect(text("verdict-chip")).toBe("REFUSED");
+    expect(within(banner).getByTestId("refusal-code")).toHaveTextContent("all_budgets_exhausted");
+    expect(within(screen.getByTestId("attempts")).getAllByText(/out of budget/)[0].closest(".chip")).toHaveAttribute("data-tone", "wait");
+  });
+
+  it("the Run button is the page's one primary in Mock", async () => {
+    await h.mount();
+    await screen.findByTestId("run");
+    expect(screen.getByTestId("run")).toHaveClass("primary");
+    expect(document.querySelectorAll("main button.primary")).toHaveLength(1);
   });
 });

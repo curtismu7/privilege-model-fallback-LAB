@@ -59,31 +59,32 @@ html { font-size: var(--fs, 16px); }
 .page-head { margin: 12px 0; }
 .head__intro { margin: 0; max-width: 78ch; color: var(--text-body); font-size: 14px; line-height: 1.5; }
 .toggles, .controls { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; align-items: center; }
+/* Selected is neutral: a fill, bold and an underline. Red is the primary button and a deny only. */
+.controls button[aria-pressed="true"] { background: var(--surface-2); color: var(--text); font-weight: 700; box-shadow: inset 0 -3px 0 var(--accent-line); }
 .inline { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 label { display: block; font-size: 13px; font-weight: 600; margin-top: 8px; }
 label.check { display: flex; gap: 8px; align-items: center; font-weight: 600; }
-input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; min-height: 0; accent-color: var(--accent); flex: none; }
+input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; min-height: 0; accent-color: var(--status-info); flex: none; }
 input:not([type]), input[type="text"], input[type="number"], select { max-width: 100%; }
 .stack { display: grid; gap: 12px; min-width: 0; }
 .stack > * { min-width: 0; }
 .cols { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; align-items: start; }
 .cols > * { min-width: 0; }
 @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
-.step-num { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; border-radius: 999px; background: var(--accent-gradient); color: var(--on-accent); font: 700 0.75rem var(--font-mono); margin-right: 0.5em; vertical-align: 2px; }
+.step-num { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.4rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); font: 700 0.8125rem var(--font-mono); margin-right: 0.5em; vertical-align: 2px; }
 
-/* Cards (patterns section 4): bordered, 10px radius, 4px accent top edge; semantic variants add a chip as well, never colour alone. */
-.card { display: block; width: 100%; text-align: left; box-sizing: border-box; border: 1px solid var(--border); border-top: 4px solid var(--accent); background: var(--surface); color: var(--text); border-radius: 10px; padding: 12px 14px; min-width: 0; overflow-wrap: anywhere; }
+/* Cards (patterns section 4): bordered, 10px radius, a neutral top edge; semantic variants add a chip or a verdict as well, never colour alone. Red is the primary button and a deny only. */
+.card { display: block; width: 100%; text-align: left; box-sizing: border-box; border: 1px solid var(--border); border-top: 4px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 12px 14px; min-width: 0; overflow-wrap: anywhere; }
 .card--ok { border-top-color: var(--status-ok); }
 .card--warn { border-top-color: var(--status-warn); }
 .card--danger { border-top-color: var(--danger-text); }
 .card--neutral { border-top-color: var(--border); }
 .card__title { margin: 2px 0 8px; font-size: 1rem; }
-.kicker { display: block; margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.kicker { display: block; margin: 0; font-size: 13px; font-weight: 700; color: var(--muted); }
 .card-grid { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
 .card-grid > * { min-width: 0; }
 .card--pick { cursor: pointer; display: grid; gap: 4px; font: inherit; }
-.card--pick[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent-deep); }
-.card--pick[aria-pressed="true"] .kicker, .card--pick[aria-pressed="true"] .muted { color: var(--on-accent); }
+.card--pick[aria-pressed="true"] { background: var(--surface-2); color: var(--text); font-weight: 700; box-shadow: inset 0 -3px 0 var(--accent-line); }
 .stat { display: grid; gap: 2px; text-align: left; }
 .stat__n { font: 700 1.6rem var(--font-mono); color: var(--text); }
 
@@ -95,7 +96,7 @@ input:not([type]), input[type="text"], input[type="number"], select { max-width:
 .muted { color: var(--muted); font-size: 13px; line-height: 1.45; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .app-error { padding: 16px; color: var(--danger-text); }
-.field-error { color: var(--danger-text); background: var(--accent-soft); border: 1px solid var(--danger-text); border-radius: 8px; padding: 6px 10px; font-size: 13px; overflow-wrap: anywhere; }
+.field-error { color: var(--danger-text); background: var(--deny-bg); border: 1px solid var(--status-deny); border-radius: 8px; padding: 6px 10px; font-size: 13px; overflow-wrap: anywhere; }
 .lesson { margin: 10px 0; line-height: 1.5; overflow-wrap: anywhere; }
 .plain { margin: 6px 0; padding-left: 18px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .checklist { list-style: none; padding-left: 0; }
@@ -103,15 +104,10 @@ input:not([type]), input[type="text"], input[type="number"], select { max-width:
 .form { display: grid; gap: 2px; }
 .fieldset { border: 1px solid var(--border); border-radius: 8px; margin: 10px 0; padding: 6px 10px; min-width: 0; }
 .fieldset legend { font-weight: 700; padding: 0 6px; }
-.tag { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 12px; font-weight: 600; margin: 2px 4px 2px 0; overflow-wrap: anywhere; }
-.tag::before { content: ""; display: inline-block; width: 0.5em; height: 0.5em; border-radius: 50%; background: currentcolor; margin-right: 0.4em; vertical-align: 0.05em; }
-.tag[data-state="ok"] { border-color: var(--status-ok); color: var(--status-ok); }
-.tag[data-state="warn"] { border-color: var(--status-warn); color: var(--status-warn); }
-.tag[data-state="info"] { border-color: var(--status-info); color: var(--status-info); }
-.tag[data-state="bad"] { border-color: var(--danger-text); color: var(--danger-text); }
 .scroll { overflow-x: auto; }
 .tbl td.email { white-space: nowrap; overflow-wrap: normal; }
-.reset-note { margin: 8px 0; padding: 6px 10px; border: 1px solid var(--border); border-left: 4px solid var(--accent, var(--border)); border-radius: 4px; background: var(--surface); }
+/* Messages are the shared notices (standard 3.3); the lab only spaces them. */
+.page > .notice { margin: 8px 0; }
 .pat-pan-hint { display: none; margin: 4px 0; font-size: 13px; color: var(--muted); }
 /* A table wider than the screen says so: an edge shadow on the side that still has columns, and a hint that stays at the left while the table scrolls. */
 @media (max-width: 900px) {
@@ -122,7 +118,7 @@ input:not([type]), input[type="text"], input[type="number"], select { max-width:
       radial-gradient(farthest-side at 0 50%, var(--border), transparent) 0 0 / 12px 100% no-repeat scroll,
       radial-gradient(farthest-side at 100% 50%, var(--border), transparent) 100% 0 / 12px 100% no-repeat scroll;
   }
-  .scroll::before { content: "\2194  scroll sideways for the other columns"; display: block; position: sticky; left: 0; width: max-content; max-width: 100%; font-size: 12px; color: var(--muted); padding: 2px 0; }
+  .scroll::before { content: "\2194  scroll sideways for the other columns"; display: block; position: sticky; left: 0; width: max-content; max-width: 100%; font-size: 0.8125rem; color: var(--muted); padding: 2px 0; }
 }
 @media (max-width: 600px) { .pat-pan-hint { display: block; } }
 .tbl { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
@@ -154,8 +150,8 @@ code { overflow-wrap: anywhere; }
 
 /* The scenario run: one numbered step at a time. */
 .run { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 10px; }
-.run__step { border: 1px solid var(--border); border-left: 4px solid var(--status-ok); border-radius: 8px; padding: 8px 12px; background: var(--surface); min-width: 0; }
-.run__step[data-met="false"] { border-left-color: var(--danger-text); }
+.run__step { border: 1px solid var(--status-ok); border-radius: 8px; padding: 8px 12px; background: var(--surface); min-width: 0; }
+.run__step[data-met="false"] { border-color: var(--danger-text); }
 .run__say { margin: 0 0 4px; line-height: 1.5; overflow-wrap: anywhere; }
 .run__line { margin: 4px 0; }
 .run__summary { margin: 8px 0; }
@@ -172,7 +168,7 @@ code { overflow-wrap: anywhere; }
 .pat-canvas .react-flow__controls-button svg { fill: currentcolor; }
 .pat-canvas .react-flow__arrowhead polyline { stroke: var(--muted); fill: var(--muted); }
 .pat-node { padding: 12px 14px; min-width: 110px; max-width: 200px; text-align: center; font-size: 13px; font-weight: 700; color: var(--on-box); background: var(--box-dark); border: 2px solid var(--border); border-radius: 8px; }
-.pat-node[data-kind="gw"] { background: var(--box-red); }
+.pat-node[data-kind="gw"] { background: var(--box-blue); } /* red is the primary button and a deny only */
 .pat-node[data-kind="models"] { background: var(--box-blue); }
 .pat-node[data-kind="out"] { background: var(--box-grey); }
 .pat-node[data-on="true"] { box-shadow: 0 0 0 4px var(--focus); }
@@ -195,15 +191,15 @@ label:not(.inline):not(.check) > input:not([type="checkbox"]):not([type="radio"]
 .tbl td input { max-width: 14rem; }
 .card-grid--stats { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
 .card--pick { align-content: start; }
-.tbl .tag { white-space: nowrap; }
-.tbl .tag.tag--wrap { white-space: normal; }
+.tbl .chip { white-space: nowrap; }
+.tbl .chip.chip--wrap { white-space: normal; }
 .tbl--xwide { min-width: 720px; }
 .tbl td input { min-width: 7rem; }
 
 
 /* This lab: the key form, the model chain, the budget meters, the stories. Tokens only. */
 .chain { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 10px; }
-.chain__row { border: 1px solid var(--border); border-left: 4px solid var(--box-blue); border-radius: 8px; padding: 8px 10px; background: var(--surface); min-width: 0; }
+.chain__row { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--surface); min-width: 0; }
 .chain__pos { margin: 0 0 4px; font-weight: 700; overflow-wrap: anywhere; }
 .chain__fields { display: grid; gap: 4px 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); align-items: end; }
 .chain__fields > * { min-width: 0; }
@@ -215,7 +211,7 @@ label:not(.inline):not(.check) > input:not([type="checkbox"]):not([type="radio"]
 .meter__text { margin: 2px 0 0; }
 .story__say { margin: 8px 0; line-height: 1.5; overflow-wrap: anywhere; }
 a.button { display: inline-block; padding: 6px 12px; border: 1px solid var(--control-border, var(--border)); border-radius: 8px; background: var(--surface-2); color: var(--text); text-decoration: none; font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
-a.button:hover { border-color: var(--accent); }
+a.button:hover { border-color: var(--text); }
 .card .card { margin-top: 10px; }
 /* A long model name must wrap inside the shared trace and observability panel, never widen the page (layout only; the panels' own styles are vendored). */
 .gw-trace { overflow-wrap: anywhere; }
