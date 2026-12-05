@@ -60,7 +60,7 @@ export function makeLookup(lookup = (...a) => dns.lookup(...a)) {
 }
 export function decideGatewayCall(input, { mode, origin = null, loopbackTest = false } = {}) {
   let url; try { url = new URL(String(input)); } catch { return { allow: false, code: 'bad_url', reason: 'Not a valid URL.' }; }
-  if (mode !== 'real') return { allow: false, code: 'blocked_mock', reason: 'Mock makes no outbound gateway call.' };
+  if (mode !== 'real') return { allow: false, code: 'blocked_mock', reason: 'Mock makes no outbound AI Gateway call.' };
   if (!origin) return { allow: false, code: 'real_not_configured', reason: 'Real is not configured.' };
   if (url.protocol !== 'https:' && !(loopbackTest && url.protocol === 'http:')) return { allow: false, code: 'blocked_scheme', reason: 'The AI Gateway call allows https only.' };
   if (url.username || url.password || url.origin !== origin) return { allow: false, code: 'blocked_origin', reason: 'Only the configured AI Gateway origin may be reached.' };

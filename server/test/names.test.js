@@ -4,6 +4,7 @@
 // kit's and is parked for the owner's decision 9.4-2.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { buildRunRecord, eventsFor, STREAMS } from '../src/runObs.js';
 import { buildRealRunRecord, realEventsFor } from '../src/realObs.js';
 import { realExchangeFor } from '../src/realTrace.js';
@@ -67,6 +68,16 @@ test('Mock and Real event messages say "AI Gateway"; only the shared layer is na
     const events = eventsFor(runScenario(s.id).result, { needed: estimateTokens(s.prompt), baseMs: BASE });
     for (const e of events) assert.doesNotMatch(clean(e.message), BARE, `${s.id}: ${e.message}`);
   }
+  // Real: the event builder (no call is made) and every message and reason the Real lane can put in it.
+  const real = [
+    { status: 200, text: 'ok', servingModel: 'm', fallbackHeader: null, usage: null, error: null },
+    { status: 429, observation: 'rate_limited_observed', error: { code: 'rate_limited_observed', message: 'x' } },
+  ];
+  for (const r of real) for (const e of realEventsFor(r, BASE)) assert.doesNotMatch(clean(e.message), BARE, e.message);
+  const src = fs.readFileSync(new URL('../src/realGateway.js', import.meta.url), 'utf8');
+  const lines = [...src.matchAll(/(?:message|reason): (['`])((?:(?!\1).)*)\1/g)].map((m) => m[2]);
+  assert.ok(lines.length >= 10, `found ${lines.length} Real messages`);
+  for (const line of lines) assert.doesNotMatch(line, BARE, line);
 });
 
 test('the Limits lists and the banner say "AI Gateway", never a bare "gateway"', async () => {
