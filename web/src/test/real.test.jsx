@@ -50,6 +50,16 @@ function mountReal(gw, opts = {}) {
 }
 
 describe("configured Real gateway UI against a loopback fake", () => {
+  it("the Limits page names the mode the lab is in: with Real configured it never says Mock is the only mode", async () => {
+    const gw = await fakeGateway(() => ({ status: 200, body: { choices: [{ message: { content: "Not used." } }] } }));
+    await mountReal(gw, { page: "limits" });
+    const card = await screen.findByTestId("limits-real");
+    expect(card).not.toHaveTextContent(/Mock is the only mode/);
+    expect(card).not.toHaveTextContent(/disabled/);
+    expect(card).toHaveTextContent(/Real is configured/);
+    expect(gw.seen).toHaveLength(0);
+  });
+
   it("defaults to Real, sends one non-streaming request and displays response evidence, then switches back to Mock", async () => {
     const gw = await fakeGateway(() => ({
       status: 200,

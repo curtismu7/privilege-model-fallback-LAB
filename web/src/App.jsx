@@ -22,7 +22,7 @@ export const PAGES = [
 // The Real-or-mock modal's lines (it replaces the old simulation banner). The server still sends its own `banner` in /api/info (server tests pin it); the page no longer reads it.
 export const MODE_LINES = {
   mock: "Everything here is simulated: a mock LLM key, mock model providers and a lab clock, and nothing leaves this machine. Only one sentence comes from the 2026-11-21 release notes; every other behaviour is this lab's own model and UNVERIFIED.",
-  real: "The optional Real lane sends one bounded, non-streaming request to the explicitly configured Privilege gateway and shows only observed request/response evidence. A failed request is never replaced with a Mock answer. The deterministic Mock controls and their provider behavior remain the lab's own model of the 2026-11-21 release contract and UNVERIFIED.",
+  real: "The optional Real lane sends one bounded, non-streaming request to the AI Gateway in PingOne Privilege that you explicitly configured, and shows only observed request/response evidence. A failed request is never replaced with a Mock answer. The deterministic Mock controls and their provider behavior remain the lab's own model of the 2026-11-21 release contract and UNVERIFIED.",
 };
 // One line per page above the content.
 const PAGE_INTRO = {

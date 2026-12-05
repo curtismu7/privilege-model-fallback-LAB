@@ -30,10 +30,16 @@ export default function LimitsPage({ lab }) {
           <p className="muted">A bad field falls back to its default; each of these was also written to the lab's start-up log.</p>
         </Card>
       )}
-      <Card tone="neutral" kicker="Real mode" title="Mock is the only mode today" testId="limits-real">
-        <p data-testid="limits-real-reason">{visible(info.realReason)}</p>
-        <p className="muted">The Real button in the header is disabled for that reason; the server answers 409 with the same words if it is asked anyway.</p>
-      </Card>
+      {info.realAvailable ? (
+        <Card tone="neutral" kicker="Real mode" title="Real is configured" testId="limits-real">
+          <p>Real is configured: the Real gateway lane on the Fallback page sends one bounded, non-streaming request to your AI Gateway in PingOne Privilege and shows only what it observed. The Mock chain beside it stays the lab's own model.</p>
+        </Card>
+      ) : (
+        <Card tone="neutral" kicker="Real mode" title="Mock is the only mode today" testId="limits-real">
+          <p data-testid="limits-real-reason">{visible(info.realReason)}</p>
+          <p className="muted">Real in the header is locked for that reason; the server answers 409 with the same words if it is asked anyway.</p>
+        </Card>
+      )}
     </div>
   );
 }
