@@ -124,7 +124,7 @@ export default function App() {
         <span className="shell-brand">
           <span className="shell-logo" aria-hidden="true">PMF</span>
           <h1 title={visible(story?.name || "Privilege model fallback LAB")}>{visible(story?.name || "Privilege model fallback LAB")}</h1>
-          {source && <span className="mode-chip" data-mode={source} data-testid="mode" title={source === "real" ? "Real: the Real gateway lane sends one bounded request to the AI Gateway you configured. The Mock chain stays simulated." : "Mock: nothing leaves this machine"}>{source === "real" ? "Real" : "Mock"}</span>}
+          {source && <span className="mode-chip" data-mode={source} data-testid="mode" title={source === "real" ? "Real: the Real AI Gateway lane sends one bounded request to the AI Gateway you configured. The Mock chain stays simulated." : "Mock: nothing leaves this machine"}>{source === "real" ? "Real" : "Mock"}</span>}
         </span>
         <nav className="shell-nav shell-bar__nav" aria-label="Lab sections">{tabLinks}</nav>
         <TopMenu

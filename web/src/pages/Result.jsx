@@ -82,16 +82,16 @@ export function Attempts({ attempts }) {
   );
 }
 
-const BASIS = "Simulated: the lab's own mock gateway computed every decision, so each is marked checked. The hosts are .example names and the credentials shown are lab mocks, never real ones. How the real product words its response is UNVERIFIED.";
+const BASIS = "Simulated: the lab's own mock AI Gateway computed every decision, so each is marked checked. The hosts are .example names and the credentials shown are lab mocks, never real ones. How the real product words its response is UNVERIFIED.";
 
 export function RealVerdict({ body }) {
   return (
-    <Card tone="neutral" kicker="Real gateway response" testId="real-verdict">
+    <Card tone="neutral" kicker="Real AI Gateway response" testId="real-verdict">
       <h2 className="sr-only">Real verdict</h2>
       <VerdictBanner verdict={body.error ? "deny" : "allow"} word={body.error ? "NOT ANSWERED" : "ANSWERED"} wordTestId="real-verdict-chip" testId="real-verdict-banner">
         <p className="verdict__why">{body.error ? <>Error <code data-testid="real-error-code">{visible(body.error.code)}</code> (observed)</> : <>Serving model <code data-testid="real-served-by">{visible(body.servingModel ?? "model not stated")}</code> (observed)</>}</p>
       </VerdictBanner>
-      <p data-testid="real-result-message">{body.error ? visible(body.error.message) : "The gateway returned assistant text. A failed Real request is never replaced with a Mock answer."}</p>
+      <p data-testid="real-result-message">{body.error ? visible(body.error.message) : "The AI Gateway returned assistant text. A failed Real request is never replaced with a Mock answer."}</p>
       <dl className="kv">
         <dt>HTTP status</dt><dd data-testid="real-status">{body.status ?? "No HTTP response"}</dd>
         <dt>Response time</dt><dd>{body.latencyMs === null ? "not measured" : `${body.latencyMs} ms`}</dd>
@@ -99,12 +99,12 @@ export function RealVerdict({ body }) {
         <dt>Fallback header observed</dt><dd data-testid="real-fallback-header">{visible(body.fallbackHeader ?? "not present")}</dd>
         <dt>Assistant text</dt><dd data-testid="real-text">{visible(body.text ?? "none")}</dd>
       </dl>
-      {body.usage && <Json value={body.usage} label="Usage reported by the gateway" hot={HOT} />}
+      {body.usage && <Json value={body.usage} label="Usage reported by the AI Gateway" hot={HOT} />}
     </Card>
   );
 }
 
-const REAL_BASIS = "Response evidence only: the request the lab sent and the gateway's HTTP response. No internal authentication, policy or fallback decision is inferred, and no product log is read.";
+const REAL_BASIS = "Response evidence only: the request the lab sent and the AI Gateway's HTTP response. No internal authentication, policy or fallback decision is inferred, and no product log is read.";
 
 // Everything one run left: the verdict, the attempts, the budgets, the trace, what the run left behind and the raw result.
 export default function Result({ last, obs, source }) {
@@ -115,8 +115,8 @@ export default function Result({ last, obs, source }) {
   if (!last) {
     return (
       <Card tone="neutral" kicker="Result" title="No run yet" testId="result-empty">
-        <p>Pick a scenario above or press Run on your own key. The verdict (which model answered, or the named refusal) appears here first, then every attempt, the budgets, the gateway trace and what the run left behind.</p>
-        <GatewayTrace exchanges={[]} source={source} title={source === "real" ? "What the gateway returned (observed)" : "What the gateway did (simulated)"} basisNote={source === "real" ? REAL_BASIS : BASIS} />
+        <p>Pick a scenario above or press Run on your own key. The verdict (which model answered, or the named refusal) appears here first, then every attempt, the budgets, the AI Gateway trace and what the run left behind.</p>
+        <GatewayTrace exchanges={[]} source={source} title={source === "real" ? "What the AI Gateway returned (observed)" : "What the AI Gateway did (simulated)"} basisNote={source === "real" ? REAL_BASIS : BASIS} />
         <RunObservability record={null} source={source} streams={obs?.streams || []} />
       </Card>
     );
@@ -127,7 +127,7 @@ export default function Result({ last, obs, source }) {
   if (last.kind === "real") return (
     <div className="stack" data-testid="result" data-run={runId} ref={top}>
       <RealVerdict body={body} />
-      <GatewayTrace exchanges={trace?.exchanges || []} source="real" title="What the gateway returned (observed)" basisNote={REAL_BASIS} hot={["error", "model", "servingModel", "usage"]} />
+      <GatewayTrace exchanges={trace?.exchanges || []} source="real" title="What the AI Gateway returned (observed)" basisNote={REAL_BASIS} hot={["error", "model", "servingModel", "usage"]} />
       <RunObservability record={record} source="real" streams={streams} title="What this run left behind" />
       <p className="muted" data-testid="obs-note">This Real lane has response evidence only. Other layers say not logged; it does not infer authorization, a provider response, or a hidden fallback attempt.</p>
       <details className="card card--neutral" data-testid="raw-result"><summary>The raw observed result</summary><Json value={body} label="The raw observed result" hot={HOT} /></details>
@@ -144,9 +144,9 @@ export default function Result({ last, obs, source }) {
         <p data-testid="mock-fallback-header"><strong>x-llmgw-model-fallback:</strong> {visible(body.headers?.["x-llmgw-model-fallback"] || "absent — no fallback served")}</p>
         <p className="muted">Only the model that served is charged, on its own ledger. A model that was skipped or that failed is not charged. The stream-failure control explicitly charges the model that produced partial output; that exception is labelled above and is this lab's own model.{scenario ? " A scenario runs on a fresh key and clock; your key is untouched." : ""}</p>
       </section>
-      <GatewayTrace exchanges={trace?.exchanges || []} source="mock" title="What the gateway did (simulated)" basisNote={BASIS} hot={["error", "ok", "refusal", "servedBy"]} />
+      <GatewayTrace exchanges={trace?.exchanges || []} source="mock" title="What the AI Gateway did (simulated)" basisNote={BASIS} hot={["error", "ok", "refusal", "servedBy"]} />
       <RunObservability record={record} source="mock" streams={streams} title="What this run left behind" />
-      <p className="muted" data-testid="obs-note">In this lab: Agent is the calling app, Privilege is the lab's model of the LLM gateway (its budget decisions), Resource server is the model provider. Person, Authorize and Agent gateway have nothing to log here and the panel says so. Times are when the lab computed them.</p>
+      <p className="muted" data-testid="obs-note">In this lab: Agent is the calling app, Privilege is the lab's model of the AI Gateway in PingOne Privilege (its budget decisions), Resource server is the model provider. Person, Authorize and Agent gateway have nothing to log here and the panel says so. Times are when the lab computed them.</p>
       <details className="card card--neutral" data-testid="raw-result">
         <summary>The raw result</summary>
         <Json value={scenario ? { scenario, result: body } : body} label="The raw result" hot={HOT} />

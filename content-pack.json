@@ -188,8 +188,8 @@
     },
     {
       "id": "try-gateway-rate-limited",
-      "label": "S10: A gateway rate limit is not a provider failure",
-      "description": "The run stops with a named gateway/key rate-limit refusal. It never tries the fallback and never charges the fallback budget.",
+      "label": "S10: An AI Gateway rate limit is not a provider failure",
+      "description": "The run stops with a named AI Gateway/key rate-limit refusal. It never tries the fallback and never charges the fallback budget.",
       "group": "try-it",
       "action": {
         "type": "route",
@@ -303,8 +303,8 @@
     },
     {
       "id": "S10",
-      "title": "A gateway rate limit is not a provider failure",
-      "say": "The run stops with a named gateway/key rate-limit refusal. It never tries the fallback and never charges the fallback budget.",
+      "title": "An AI Gateway rate limit is not a provider failure",
+      "say": "The run stops with a named AI Gateway/key rate-limit refusal. It never tries the fallback and never charges the fallback budget.",
       "file": "server/src/data/stories/S10-gateway-rate-limited.json"
     },
     {

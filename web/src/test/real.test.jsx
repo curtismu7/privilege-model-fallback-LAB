@@ -113,11 +113,13 @@ describe("configured Real gateway UI against a loopback fake", () => {
     expect(text("real-verdict-chip")).toBe("NOT ANSWERED");
     expect(text("real-error-code")).toBe("rate_limited_observed");
     expect(text("real-result-message")).toContain("does not establish fallback behavior");
+    expect(text("real-result-message")).toContain("The AI Gateway answered HTTP 429");
+    expect(screen.getByRole("heading", { name: "What the AI Gateway returned (observed)" })).toBeInTheDocument();
     expect(text("real-status")).toBe("429");
     expect(text("real-text")).toBe("none");
     expect(screen.queryByTestId("served-by")).toBeNull();
     expect(screen.queryByTestId("verdict-chip")).toBeNull();
-    expect(text("real-panel")).toMatch(/never turns a gateway 429.*into fallback permission/);
+    expect(text("real-panel")).toMatch(/never turns an AI Gateway 429.*into fallback permission/);
     expect(text("gateway-trace-basis")).toMatch(/No internal authentication, policy or fallback decision is inferred/);
     await waitFor(() => expect(text("ro-basis")).toMatch(/response/));
     expect(document.body.textContent).not.toContain("Answer from");

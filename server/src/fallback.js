@@ -68,7 +68,7 @@ function refusalFor(key, attempts, needed) {
       : providersFailed.length === attempts.length ? 'all_providers_failed' : 'chain_exhausted';
   const parts = attempts.map((a) => {
     const s = snaps[a.position];
-    const why = WHY[a.reason] || (a.origin === 'gateway' ? 'was rate-limited by the gateway/key (429); this is not a provider-origin 429 and does not cascade' : a.origin === 'provider' ? `responded HTTP ${a.status}; this status does not cascade` : `is out of budget (${s.remaining} of ${s.limit} tokens left, this call needs about ${needed})`);
+    const why = WHY[a.reason] || (a.origin === 'gateway' ? 'was rate-limited by the AI Gateway/key (429); this is not a provider-origin 429 and does not cascade' : a.origin === 'provider' ? `responded HTTP ${a.status}; this status does not cascade` : `is out of budget (${s.remaining} of ${s.limit} tokens left, this call needs about ${needed})`);
     return `${a.provider}/${a.model} ${why}`;
   });
   const message = `No model could answer: ${parts.join('; ')}.${single ? ' This key has no fallback model configured.' : ''}`;

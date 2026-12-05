@@ -53,7 +53,7 @@ test('the talk track says what is sourced and never overclaims', () => {
   const text = loadTalkTrack().map((t) => t.say).join('\n');
   assert.match(text, /2026-11-21 release notes/);
   assert.match(text, /UNVERIFIED/);
-  assert.match(text, /gateway's own rate-limit refusal never triggers/);
+  assert.match(text, /the AI Gateway's own rate-limit refusal never triggers/);
 });
 
 test('customer.config (rule 12): bad fields fall back to defaults with a warning, never a throw; markup and links are refused', () => {

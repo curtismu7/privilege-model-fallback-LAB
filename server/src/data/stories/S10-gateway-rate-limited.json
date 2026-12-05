@@ -1,8 +1,8 @@
 {
   "id": "S10",
   "scenario": "gateway-rate-limited",
-  "title": "A gateway rate limit is not a provider failure",
-  "goal": "{{castApp}} is using {{castKey}} when the gateway or key rate limit refuses the call.",
+  "title": "An AI Gateway rate limit is not a provider failure",
+  "goal": "{{castApp}} is using {{castKey}} when the AI Gateway or key rate limit refuses the call.",
   "obstacle": "The status is 429, but it did not come from the model provider.",
-  "control": "The run stops with a named gateway/key rate-limit refusal. It never tries the fallback and never charges the fallback budget."
+  "control": "The run stops with a named AI Gateway/key rate-limit refusal. It never tries the fallback and never charges the fallback budget."
 }

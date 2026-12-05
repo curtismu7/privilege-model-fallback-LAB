@@ -50,10 +50,10 @@ export function eventsFor(result, { needed, baseMs }) {
 const WHY = {
   person: 'This lab has no signed-in person: the key belongs to an app.',
   authorize: 'This lab has no separate authorization decision: the key budget check is the only gate, shown under Privilege.',
-  gateway: 'This lab has no agent gateway hop. The lab model of the LLM gateway is shown under Privilege.',
+  gateway: 'This lab has no agent gateway hop. The lab model of the AI Gateway (the LLM key) is shown under Privilege.',
   agent: 'No call was made.', privilege: 'No call was made.', resource: 'No model provider was called in this run (every model was skipped before a call).',
 };
-const PRODUCT = { agent: 'lab mock app', privilege: 'lab mock LLM gateway', resource: 'lab mock model provider' };
+const PRODUCT = { agent: 'lab mock app', privilege: 'lab mock AI Gateway', resource: 'lab mock model provider' };
 
 export function mockLayers(events) {
   return LAYERS.map((layer) => ({
@@ -71,5 +71,5 @@ export async function buildRunRecord(run, { clock = Date.now } = {}) {
 // Where a run leaves logs and where they could stream (rule 27: the README says the same). The lab reads no log and claims no product logged anything.
 export const STREAMS = Object.freeze([
   { product: 'This lab (stdout)', lives: 'one line per decision on the lab\'s standard output (docker logs)', streams: 'a collector could ship it to a log index; this lab does not' },
-  { product: 'The Privilege gateway', lives: 'Real shows response fields only; this lab reads no gateway logs', streams: 'the Privilege SIEM export; whether the product logs a fallback is UNVERIFIED' },
+  { product: 'The AI Gateway in PingOne Privilege', lives: 'Real shows response fields only; this lab reads no gateway logs', streams: 'the Privilege SIEM export; whether the product logs a fallback is UNVERIFIED' },
 ]);
