@@ -7,6 +7,10 @@ import { loadTalkTrack, buildTalkTrack } from '../src/talkTrack.js';
 import { validateConfig, castForVertical, loadCustomerConfig, logCustomerWarnings, publicConfig } from '../src/customer.js';
 import { SCENARIOS, runScenario } from '../src/scenarios.js';
 import { startLab } from './helpers.js';
+import { AIRLINE, findRetiredNames } from '../src/brand/airlineBrand.js';
+import { eventsFor, buildRunRecord } from '../src/runObs.js';
+import { exchangesFor } from '../src/runTrace.js';
+import { estimateTokens } from '../src/fallback.js';
 
 test('four vertical packs define the same cast keys, all plain text', () => {
   assert.deepEqual(Object.keys(VERTICALS).sort(), ['airlines', 'finance', 'health', 'retail']);
@@ -98,7 +102,7 @@ test('a bad customer.config field is never silent: each warning is logged at sta
   try {
     const story = (await lab.get('/api/story')).json;
     assert.deepEqual(story.warnings, customer.warnings);
-    assert.equal(story.tagline, 'For AirGuard Airlines: an LLM key names a second model that answers when the first cannot.', 'a bad tagline falls back to the default, which is what the page shows, and it names the airline');
+    assert.equal(story.tagline, `For ${AIRLINE.name}: an LLM key names a second model that answers when the first cannot.`, 'a bad tagline falls back to the default, which is what the page shows, and it names the airline');
     assert.equal(story.name, 'Ok Name');
   } finally { await lab.close(); }
   const good = validateConfig({ tagline: 'Fallback, in plain words' });
@@ -109,32 +113,33 @@ test('a bad customer.config field is never silent: each warning is logged at sta
 test('the default tagline (the subtitle on the default page) names the customer of the pack in view; a customer\'s own tagline is shown as written', async () => {
   const lab = await startLab({ customer: validateConfig({}) });
   try {
-    assert.equal((await lab.get('/api/story')).json.tagline, 'For AirGuard Airlines: an LLM key names a second model that answers when the first cannot.');
-    assert.equal((await lab.get('/api/story?vertical=airlines')).json.tagline, 'For AirGuard Airlines: an LLM key names a second model that answers when the first cannot.');
+    assert.equal((await lab.get('/api/story')).json.tagline, `For ${AIRLINE.name}: an LLM key names a second model that answers when the first cannot.`);
+    assert.equal((await lab.get('/api/story?vertical=airlines')).json.tagline, `For ${AIRLINE.name}: an LLM key names a second model that answers when the first cannot.`);
     for (const [v, brand] of [['retail', 'Northwind Retail'], ['health', 'Contoso Health'], ['finance', 'Fabrikam Bank']]) {
       const tagline = (await lab.get(`/api/story?vertical=${v}`)).json.tagline;
       assert.equal(tagline, `For ${brand}: an LLM key names a second model that answers when the first cannot.`, v);
-      assert.ok(!tagline.includes('AirGuard'), v);
+      assert.deepEqual(findRetiredNames(tagline), [], v);
     }
   } finally { await lab.close(); }
 });
 
 // Retired names: the earlier airline brands and the other packs' brands must not appear anywhere in the airline run.
 const RETIRED = ['Meridian Air', 'Meridian Journeys', 'Skyline Air', 'Northwind', 'Contoso', 'Fabrikam', 'Tessera Travel', 'Harbor', 'Vellum'];
-const retiredIn = (text) => RETIRED.filter((n) => text.includes(n));
+const retiredIn = (text) => [...RETIRED.filter((n) => text.includes(n)), ...findRetiredNames(text)];
 
-test('the default story is AirGuard Airlines: a fresh run (no config) shows it, an unknown vertical falls back to it, and the older packs still render their own brands', async () => {
-  assert.equal(DEFAULT_VERTICAL, 'airlines');
+test('the default story is the shared airline: a fresh run (no config) shows it, an unknown vertical falls back to it, and the older packs still render their own brands', async () => {
+  assert.equal(DEFAULT_VERTICAL, AIRLINE.vertical);
   assert.equal(verticalFrom('mining'), 'airlines'); assert.equal(verticalFrom(undefined), 'airlines');
-  assert.equal(VERTICALS.airlines.cast.castBrand, 'AirGuard Airlines');
+  assert.equal(VERTICALS.airlines.cast.castBrand, AIRLINE.name);
   assert.equal(validateConfig({}).config.vertical, 'airlines');
+  assert.equal(validateConfig({}).config.cast.castBrand, AIRLINE.name);
   assert.equal(validateConfig({ vertical: 'retail' }).config.vertical, 'retail', 'a saved config that says retail keeps working');
   const lab = await startLab();
   try {
     const story = (await lab.get('/api/story')).json;
-    assert.equal(story.vertical, 'airlines'); assert.equal(story.cast.castBrand, 'AirGuard Airlines');
+    assert.equal(story.vertical, 'airlines'); assert.equal(story.cast.castBrand, AIRLINE.name);
     assert.deepEqual(story.verticals.map((v) => v.id), ['airlines', 'finance', 'health', 'retail']);
-    for (const [id, brand] of [['retail', 'Northwind Retail'], ['health', 'Contoso Health'], ['finance', 'Fabrikam Bank'], ['airlines', 'AirGuard Airlines']]) {
+    for (const [id, brand] of [['retail', 'Northwind Retail'], ['health', 'Contoso Health'], ['finance', 'Fabrikam Bank'], ['airlines', AIRLINE.name]]) {
       const o = (await lab.get(`/api/story?vertical=${id}`)).json;
       assert.equal(o.cast.castBrand, brand); assert.ok(JSON.stringify(o.stories).includes(brand), id);
     }
@@ -148,8 +153,17 @@ test('the airline run carries no retired or other-pack brand: stories, talk trac
     const ran = await lab.send('POST', '/api/run', { prompt: 'Summarise the open support cases for this week.', providerStates: ['down'] });
     seen.run = ran.text;
     for (const [what, text] of Object.entries(seen)) assert.deepEqual(retiredIn(text), [], what);
-    assert.match(seen.story, /AirGuard Airlines/);
+    assert.ok(seen.story.includes(AIRLINE.name));
   } finally { await lab.close(); }
+  const BASE = Date.parse('2026-12-06T00:00:00.000Z');
+  const evidence = await Promise.all(SCENARIOS.map(async (s) => {
+    const out = runScenario(s.id);
+    const needed = estimateTokens(s.prompt);
+    const events = eventsFor(out.result, { needed, baseMs: BASE });
+    const record = await buildRunRecord({ id: `brand-${s.id}`, startedAt: new Date(BASE).toISOString(), endedAt: new Date(BASE + out.result.totals.latencyMs).toISOString(), events }, { clock: () => BASE });
+    return { out, events, record, trace: exchangesFor(out.result, { prompt: s.prompt, needed }) };
+  }));
+  assert.deepEqual(retiredIn(JSON.stringify(evidence)), [], 'every scenario result, event, trace and observability record');
   assert.deepEqual(retiredIn(JSON.stringify(buildStories(VERTICALS.airlines.cast)) + JSON.stringify(buildTalkTrack(VERTICALS.airlines.cast))), []);
   assert.deepEqual(retiredIn(JSON.stringify(VERTICALS.airlines)), []);
   for (const f of ['customer.config.example.json', 'content-pack.json']) assert.deepEqual(retiredIn(fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8')), [], f);

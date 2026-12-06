@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fireEvent } from "@testing-library/react";
 import { FORGOTTEN_EVENT, forgetWorkspace, noteFreshness, workspaceId } from "../workspace.js";
 import { jsonResponse } from "./harness.js";
+import { VERTICALS } from "../../../server/src/cast.js";
 import { screen, text, useLabHarness, waitFor } from "./util.jsx";
 
 const h = useLabHarness();
@@ -81,7 +82,7 @@ describe("a failed vertical load leaves the old vertical in place", () => {
     await user.selectOptions(screen.getByTestId("vertical-select"), "finance");
     expect(await screen.findByTestId("load-error")).toHaveTextContent(/the story could not be built/);
     expect(screen.getByTestId("vertical-select")).toHaveValue("airlines");
-    expect(text("stories-for")).toContain("AirGuard Airlines");
+    expect(text("stories-for")).toContain(VERTICALS.airlines.cast.castBrand);
     await user.click(screen.getByTestId("retry"));
     await waitFor(() => expect(screen.queryByTestId("load-error")).toBeNull());
     expect(screen.getByTestId("vertical-select")).toHaveValue("airlines");
