@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fireEvent } from "@testing-library/react";
 import { MODE_LINES } from "../App.jsx";
+import { AIRLINE } from "../../../server/src/brand/airlineBrand.js";
 import { jsonResponse } from "./harness.js";
 import { nav, screen, text, useLabHarness, waitFor, within } from "./util.jsx";
 
@@ -75,7 +76,7 @@ describe("shell: mode modal, mode toggle, presenter, talk track, reset", () => {
     const user = await h.mount();
     await user.click(screen.getByTestId("talk-track-toggle"));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getAllByText(/AirGuard Airlines/).length).toBeGreaterThan(0);
+    expect(within(dialog).getAllByText((_, el) => el.tagName === "P" && el.textContent.includes(AIRLINE.name)).length).toBeGreaterThan(0);
     expect(dialog.textContent).toMatch(/The primary is down and the second model answers/);
     expect(dialog.textContent).not.toMatch(/\{\{/);
   });

@@ -3,5 +3,5 @@
   "name": "Privilege model fallback LAB",
   "tagline": "An LLM key names a second model that answers when the first cannot.",
   "vertical": "airlines",
-  "cast": { "brand": "AirGuard Airlines", "app": "the passenger chat assistant", "task": "summarising the open rebooking cases for the week", "keyName": "passenger-chat-key", "owner": "the guest services platform team" }
+  "cast": { "brand": "PingAir Airlines", "app": "the passenger chat assistant", "task": "summarising the open rebooking cases for the week", "keyName": "passenger-chat-key", "owner": "the guest services platform team" }
 }

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { validateConfig } from "../../../server/src/customer.js";
+import { AIRLINE } from "../../../server/src/brand/airlineBrand.js";
 import { FORGOTTEN_EVENT, forgetWorkspace, noteFreshness, wasSeen, workspaceFetch, workspaceId } from "../workspace.js";
 import { screen, text, useLabHarness, waitFor, within } from "./util.jsx";
 
@@ -28,6 +29,12 @@ describe("customer.config: the tagline is shown and a bad field is not silent", 
     await screen.findByTestId("limits-sourced");
     expect(screen.queryByTestId("limits-config-warnings")).toBeNull();
     expect(text("tagline")).toMatch(/second model that answers when the first cannot/);
+    expect(text("tagline")).toContain(AIRLINE.name);
+  });
+  it("an explicit customer airline brand still renders on the default page", async () => {
+    await h.mount({ customer: validateConfig({ cast: { brand: "Acme Air" } }) });
+    await waitFor(() => expect(text("tagline")).toContain("Acme Air"));
+    expect(text("tagline")).not.toContain(AIRLINE.name);
   });
 });
 

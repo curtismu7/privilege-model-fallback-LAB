@@ -15,7 +15,7 @@ With valid `PMF_LLM_GATEWAY_URL` and `PMF_LLM_VIRTUAL_KEY`, Real defaults on per
 npm ci
 npm run build      # builds web/dist, which the server serves
 npm start          # http://127.0.0.1:7836/  (loopback only; the API is under /api)
-npm test           # server (node --test test/*.test.js), web (vitest), scripts (node --test scripts/*.test.mjs)
+npm test           # server (lab + src/brand/*.test.mjs), web (vitest), scripts (node --test scripts/*.test.mjs)
 npm run doctor     # one check per scenario, kit pin, stories and diagram, netguard, an HTTP run of every scenario
 npm run reset      # resets ONE workspace's Mock state/evidence; preserves its mode and Real anti-abuse counters
                    # PMF_WORKSPACE=<id> or node scripts/reset.mjs [base-url] [workspace] picks another workspace
@@ -30,7 +30,7 @@ The page follows the final UI standard (`docs/FINAL-UI-CONVERSION.md`): the shar
 
 - **Fallback**: in Mock, a primary plus at most one fallback (provider, model, separate budget and next provider state), a prompt, eleven scenarios and an explicit budget-period reset. The result puts the verdict first, then every attempt, budget meters, `GatewayTrace`, run observability and raw evidence. Real has a separate request panel and the same observed-result/evidence presentation.
 - **Diagram**: `model-fallback`, loaded by name from diagram-studio data: movable boxes, Simulate, Prev/Next, speed and Reset (also restores box positions).
-- **Stories and talk track**: eleven stories as data with `{{cast}}` tokens and four vertical packs (airlines, retail, health, finance; default AirGuard Airlines, a fictional airline), each opening its scenario. `docs/talk-track.md` feeds the page, header dialog and presenter mode (`P`).
+- **Stories and talk track**: eleven stories as data with `{{cast}}` tokens and four vertical packs (airlines, retail, health, finance; default PingAir Airlines, a fictional airline), each opening its scenario. `docs/talk-track.md` feeds the page, header dialog and presenter mode (`P`).
 - **Limits (UNVERIFIED)**: what the release notes say, what is the lab's own model, and what no Real observation can establish.
 
 ## Port
@@ -42,7 +42,7 @@ The page follows the final UI standard (`docs/FINAL-UI-CONVERSION.md`): the shar
 Real uses the settings in `.env.example`: one public HTTPS AI Gateway origin, a write-only llm-scoped virtual key, no redirects/private destinations, DNS address checks and prompt/response/time/call caps. Calls are capped per workspace **and process-wide** (10/minute, 100/24 hours, one in flight), so opening or recreating workspaces cannot reset the safety ceiling. `POST /api/real/run` is one request to `/llm/openai/v1/chat/completions`; `GET /api/real` reports status/counters without the key. Reset does not clear those anti-abuse counters. Bedrock remains a reference-only configuration target without a live implementation.
 
 ## Workspaces and branding
-Each browser tab sends `X-Workspace` (default `default`); source, Mock key/budgets/clock, displayed Real counters and last-run evidence are per workspace. The Real safety caps and in-flight lock are additionally enforced across the whole process. The server answers `X-Workspace-Fresh: 1` when a request recreates a forgotten workspace; the tab then says so and reloads. `customer.config.json` (git-ignored) sets the lab name, tagline, vertical and five cast words; a bad field falls back with a warning.
+Each browser tab sends `X-Workspace` (default `default`); source, Mock key/budgets/clock, displayed Real counters and last-run evidence are per workspace. The Real safety caps and in-flight lock are additionally enforced across the whole process. The server answers `X-Workspace-Fresh: 1` when a request recreates a forgotten workspace; the tab then says so and reloads. `customer.config.json` (git-ignored) sets the lab name, tagline, vertical and five cast words; a bad field falls back with a warning. An explicit `cast.brand` still wins. To return to the shared PingAir Airlines default after an older override, remove the override or replace the config with the current example, then restart the lab.
 
 ## Scenarios
 `GET /api/scenarios`; `POST /api/scenario/:id`: `primary-healthy`, `primary-down`, `primary-overloaded`, `primary-out-of-budget`, `fallback-different-provider`, `both-budgets-exhausted`, `both-providers-down`, `gateway-rate-limited`, `one-model-chain`, `primary-connection-failure`, `slow-primary-timeout`. Each has a hand-written expected result and the UI shows whether it matched. `POST /api/budget-period/reset` restores Mock budgets independently of workspace Reset.

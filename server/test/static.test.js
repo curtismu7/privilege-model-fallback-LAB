@@ -21,7 +21,7 @@ const mine = files.filter((p) => !p.endsWith('package-lock.json') && !p.endsWith
 
 // Files copied byte for byte from the family's shared components (each pinned by its own test) or from a shared tool: their text is not this lab's.
 const VENDORED = [/web\/src\/(diagram-kit|top-menu|floating-dialog|gateway-trace|run-observability|talk-track)\//, /web\/src\/components\/(JsonPane|jsonpane)/, /web\/src\/standalone-ui\.css$/,
-  /server\/src\/(gatewayTrace|runObservability|diagramStudioValidate|health)\.js$/, /scripts\/(run-observability-checkPin|check-ui-standard)\./, /docs\/content-pack\.schema\.json$/];
+  /server\/src\/(gatewayTrace|runObservability|diagramStudioValidate|health)\.js$/, /server\/src\/brand\//, /scripts\/(run-observability-checkPin|check-ui-standard)\./, /docs\/content-pack\.schema\.json$/];
 const OWN_REPO = /^github\.com\/curtismu7\/privilege-model-fallback-LAB(\/|$)/i;
 // The compose file's SHELF_URL default is the family's local lab-proxy host (the header's Shelf link; a container cannot read ~/Development/.env).
 const SHELF_DEFAULT = (p, host) => p.endsWith('docker-compose.yml') && host === 'local.ping-devops.com';
@@ -57,6 +57,6 @@ test('the banner says what is simulated and labels the rest UNVERIFIED; the unve
 
 test('node:test is run with a glob, never a directory', () => {
   const pkg = JSON.parse(text(path.join(ROOT, 'server/package.json')));
-  assert.equal(pkg.scripts.test, 'node --test test/*.test.js');
+  assert.equal(pkg.scripts.test, 'node --test test/*.test.js src/brand/*.test.mjs');
   assert.equal(JSON.parse(text(path.join(ROOT, 'package.json'))).engines.node, '>=26');
 });
